@@ -14,6 +14,7 @@ interface AdminShellProps {
 
 const ADMIN_LINKS = [
   { label: "Overview", href: "/admin/dashboard" },
+  { label: "Collection Requests", href: "/admin/collections" },
   { label: "Categories", href: "/admin/categories" },
 ] as const;
 
@@ -77,7 +78,11 @@ export function AdminShell({ title, subtitle, children }: AdminShellProps) {
 
           <nav aria-label="Admin dashboard" className="mt-2 space-y-1">
             {ADMIN_LINKS.map((item) => {
-              const active = pathname === item.href;
+              const active =
+                item.href === "/admin/dashboard"
+                  ? pathname === "/admin/dashboard"
+                  : pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -208,7 +213,11 @@ export function AdminShell({ title, subtitle, children }: AdminShellProps) {
             <div className="border-t border-emerald-100 bg-white px-4 pb-4 pt-3">
               <nav aria-label="Mobile admin" className="space-y-1">
                 {ADMIN_LINKS.map((item) => {
-                  const active = pathname === item.href;
+                  const active =
+                    item.href === "/admin/dashboard"
+                      ? pathname === "/admin/dashboard"
+                      : pathname === item.href ||
+                        pathname.startsWith(`${item.href}/`);
                   return (
                     <Link
                       key={item.href}

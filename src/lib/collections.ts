@@ -30,6 +30,19 @@ export const RECORDABLE_COLLECTION_STATUSES = new Set<string>([
   "SCHEDULED",
 ]);
 
+export const ADMIN_REJECTABLE_STATUSES = new Set<string>([
+  "REQUESTED",
+  "APPROVED",
+  "SCHEDULED",
+  "ASSIGNED",
+]);
+
+export const ADMIN_ASSIGNABLE_STATUSES = new Set<string>([
+  "APPROVED",
+  "ASSIGNED",
+  "SCHEDULED",
+]);
+
 export const TIMELINE_STEPS: readonly CollectionStatus[] = [
   "REQUESTED",
   "APPROVED",
@@ -106,11 +119,14 @@ export interface CollectionRecord {
   proofUrl?: string;
   recyclingSummary?: string;
   customer?: OperatorCollectionCustomer | null;
+  assignedOperator?: OperatorCollectionCustomer | null;
+  assignedOperatorId?: string;
   operator?: AssignedOperatorInfo | string;
   operatorName?: string;
   status: CollectionStatus | string;
   paymentStatus: PaymentStatus | string;
   cancellationReason?: string;
+  rejectionReason?: string;
   cancelledAt?: string;
   createdAt: string;
   updatedAt?: string;
