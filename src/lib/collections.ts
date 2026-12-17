@@ -69,6 +69,15 @@ export interface OperatorCollectionCustomer {
   email?: string;
 }
 
+export interface AdminOperator {
+  id: string;
+  name?: string;
+  email: string;
+  role: string;
+  isActive?: boolean;
+  status?: string;
+}
+
 export interface OperatorStats {
   totalRequests: number;
   pendingPickups: number;

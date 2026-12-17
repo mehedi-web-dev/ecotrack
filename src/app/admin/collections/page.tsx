@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { apiFetch } from "@/lib/auth";
+import { useAdminOperators } from "@/lib/use-admin-operators";
 import {
   COLLECTION_STATUS_LIST,
   PAYMENT_STATUS_LIST,
@@ -31,11 +32,16 @@ export default function AdminCollectionsPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [paymentFilter, setPaymentFilter] = useState("");
-  const [operatorInput, setOperatorInput] = useState("");
   const [operatorFilter, setOperatorFilter] = useState("");
   const [sortBy, setSortBy] = useState("createdAt");
   const [sortOrder, setSortOrder] = useState<"desc" | "asc">("desc");
   const [page, setPage] = useState(1);
+
+  const {
+    operators,
+    status: operatorsStatus,
+    retry: retryOperators,
+  } = useAdminOperators();
 
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
     "loading"
@@ -125,7 +131,6 @@ export default function AdminCollectionsPage() {
     setPage(1);
     setLoadState("loading");
     setSearchQuery(searchInput.trim());
-    setOperatorFilter(operatorInput.trim());
   }
 
   function handleClearFilters() {
@@ -133,7 +138,6 @@ export default function AdminCollectionsPage() {
     setSearchQuery("");
     setStatusFilter("");
     setPaymentFilter("");
-    setOperatorInput("");
     setOperatorFilter("");
     setSortBy("createdAt");
     setSortOrder("desc");
@@ -178,16 +182,42 @@ export default function AdminCollectionsPage() {
 
             <div>
               <label htmlFor="adm-operator" className="sr-only">
-                Filter by operator ID
+                Filter by operator
               </label>
-              <input
-                id="adm-operator"
-                type="text"
-                value={operatorInput}
-                onChange={(e) => setOperatorInput(e.target.value)}
-                placeholder="Operator ID"
-                className="h-10 w-full rounded-xl border border-zinc-200 px-3.5 text-sm outline-none focus:border-emerald-600"
-              />
+              {operatorsStatus === "error" ? (
+                <button
+                  type="button"
+                  onClick={retryOperators}
+                  className="h-10 w-full rounded-xl border border-amber-200 bg-amber-50 px-3 text-xs font-medium text-amber-800 hover:bg-amber-100"
+                >
+                  Retry Operators
+                </button>
+              ) : (
+                <select
+                  id="adm-operator"
+                  value={operatorFilter}
+                  disabled={operatorsStatus === "loading"}
+                  onChange={(e) => {
+                    setPage(1);
+                    setLoadState("loading");
+                    setOperatorFilter(e.target.value);
+                  }}
+                  className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-emerald-600 disabled:opacity-60"
+                >
+                  <option value="">
+                    {operatorsStatus === "loading"
+                      ? "Loading operators..."
+                      : operators.length === 0
+                        ? "No operators found"
+                        : "All Operators"}
+                  </option>
+                  {operators.map((op) => (
+                    <option key={op.id} value={op.id}>
+                      {op.name ? `${op.name} (${op.email})` : op.email}
+                    </option>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div>

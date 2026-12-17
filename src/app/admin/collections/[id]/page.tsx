@@ -1,11 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { apiFetch } from "@/lib/auth";
+import { useAdminOperators } from "@/lib/use-admin-operators";
 import {
   ADMIN_ASSIGNABLE_STATUSES,
   ADMIN_REJECTABLE_STATUSES,
@@ -29,8 +30,26 @@ export default function AdminCollectionDetailsPage() {
 
   const [rejectionReason, setRejectionReason] = useState("");
   const [showRejectForm, setShowRejectForm] = useState(false);
-  const [operatorIdInput, setOperatorIdInput] = useState("");
+  const [operatorSearch, setOperatorSearch] = useState("");
+  const [selectedOperatorId, setSelectedOperatorId] = useState("");
   const [isMutating, setIsMutating] = useState(false);
+
+  const {
+    operators,
+    status: operatorsStatus,
+    errorMessage: operatorsError,
+    retry: retryOperators,
+  } = useAdminOperators();
+
+  const filteredOperators = useMemo(() => {
+    const query = operatorSearch.trim().toLowerCase();
+    if (!query) return operators;
+    return operators.filter(
+      (op) =>
+        (op.name && op.name.toLowerCase().includes(query)) ||
+        op.email.toLowerCase().includes(query)
+    );
+  }, [operators, operatorSearch]);
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -71,7 +90,7 @@ export default function AdminCollectionDetailsPage() {
         }
 
         setCollection(data.collection);
-        setOperatorIdInput(
+        setSelectedOperatorId(
           data.collection.assignedOperator?.id ||
             data.collection.assignedOperatorId ||
             ""
@@ -203,11 +222,11 @@ export default function AdminCollectionDetailsPage() {
     if (!requestId || !collection || isMutating) return;
     if (!ADMIN_ASSIGNABLE_STATUSES.has(collection.status)) return;
 
-    const trimmedOperatorId = operatorIdInput.trim();
+    const trimmedOperatorId = selectedOperatorId.trim();
     if (!trimmedOperatorId) {
       setFeedback({
         type: "error",
-        message: "Please enter a valid operator user ID.",
+        message: "Please select an operator before assigning.",
       });
       return;
     }
@@ -493,35 +512,84 @@ export default function AdminCollectionDetailsPage() {
                     Operator assignment is disabled while request status is{" "}
                     <span className="font-semibold">{collection.status}</span>.
                   </div>
+                ) : operatorsStatus === "loading" ? (
+                  <div className="mt-4 space-y-3">
+                    <div className="h-10 animate-pulse rounded-xl bg-emerald-50" />
+                    <div className="h-10 animate-pulse rounded-xl bg-emerald-50" />
+                  </div>
+                ) : operatorsStatus === "error" ? (
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-zinc-700"
+                  >
+                    <p className="font-semibold text-zinc-900">
+                      Unable to load operators
+                    </p>
+                    <p className="mt-1">{operatorsError}</p>
+                    <button
+                      type="button"
+                      onClick={retryOperators}
+                      className="mt-3 inline-flex h-8 items-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : operators.length === 0 ? (
+                  <div className="mt-4 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/30 p-4 text-xs text-zinc-600">
+                    No operator accounts are available to assign yet.
+                  </div>
                 ) : (
                   <form onSubmit={handleAssignSubmit} className="mt-4 space-y-4">
                     <div className="space-y-1.5">
                       <label
-                        htmlFor="assign-operator-id"
+                        htmlFor="assign-operator-search"
                         className="block text-xs font-medium text-zinc-700"
                       >
-                        Operator User ID *
+                        Search Operators
                       </label>
                       <input
-                        id="assign-operator-id"
-                        type="text"
-                        required
-                        value={operatorIdInput}
-                        onChange={(e) => setOperatorIdInput(e.target.value)}
-                        placeholder="Enter operator MongoDB ObjectId"
-                        className="h-10 w-full rounded-xl border border-zinc-200 px-3.5 font-mono text-sm outline-none focus:border-emerald-600"
+                        id="assign-operator-search"
+                        type="search"
+                        value={operatorSearch}
+                        onChange={(e) => setOperatorSearch(e.target.value)}
+                        placeholder="Filter by operator name or email"
+                        className="h-10 w-full rounded-xl border border-zinc-200 px-3.5 text-sm outline-none focus:border-emerald-600"
                       />
-                      <p className="text-[11px] text-zinc-500">
-                        Note: No operator-list endpoint exists in
-                        ecotrack-server yet; enter a valid operator user ID to
-                        assign or reassign.
-                      </p>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="assign-operator-select"
+                        className="block text-xs font-medium text-zinc-700"
+                      >
+                        Select Operator *
+                      </label>
+                      <select
+                        id="assign-operator-select"
+                        required
+                        value={selectedOperatorId}
+                        onChange={(e) => setSelectedOperatorId(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-sm outline-none focus:border-emerald-600"
+                      >
+                        <option value="">Select an operator</option>
+                        {filteredOperators.map((op) => (
+                          <option key={op.id} value={op.id}>
+                            {op.name ? `${op.name} (${op.email})` : op.email}
+                          </option>
+                        ))}
+                      </select>
+                      {operatorSearch.trim() && filteredOperators.length === 0 ? (
+                        <p className="text-[11px] text-amber-700">
+                          No operators match &ldquo;{operatorSearch.trim()}
+                          &rdquo;.
+                        </p>
+                      ) : null}
                     </div>
 
                     <button
                       type="submit"
-                      disabled={isMutating}
-                      className="inline-flex h-10 items-center justify-center rounded-full bg-emerald-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                      disabled={isMutating || !selectedOperatorId}
+                      className="inline-flex h-10 items-center justify-center rounded-full bg-emerald-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {isMutating
                         ? "Assigning..."
