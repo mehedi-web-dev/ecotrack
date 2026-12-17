@@ -43,36 +43,36 @@ export function Footer() {
             </h3>
             <ul className="mt-4 space-y-2.5 text-sm">
               <li>
-                <a
-                  href="#home"
+                <Link
+                  href="/"
                   className="transition-colors hover:text-emerald-400"
                 >
                   Home
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="#about"
+                <Link
+                  href="/about"
                   className="transition-colors hover:text-emerald-400"
                 >
                   About Us
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="#services"
+                <Link
+                  href="/services"
                   className="transition-colors hover:text-emerald-400"
                 >
                   Services
-                </a>
+                </Link>
               </li>
               <li>
-                <a
-                  href="#categories"
+                <Link
+                  href="/waste-categories"
                   className="transition-colors hover:text-emerald-400"
                 >
                   Categories
-                </a>
+                </Link>
               </li>
               <li>
                 <Link

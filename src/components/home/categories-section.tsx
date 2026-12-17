@@ -1,141 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { env } from "@/lib/env";
-
-interface RawCategory {
-  _id?: unknown;
-  id?: unknown;
-  name?: unknown;
-  title?: unknown;
-  description?: unknown;
-  unit?: unknown;
-  pointsPerUnit?: unknown;
-  ratePerUnit?: unknown;
-  pricePerKg?: unknown;
-}
-
-interface WasteCategory {
-  id: string;
-  name: string;
-  description: string;
-  unit?: string;
-  pointsPerUnit?: number;
-  ratePerUnit?: number;
-}
-
-function normalizeCategories(payload: unknown): WasteCategory[] {
-  const rawList = Array.isArray(payload)
-    ? payload
-    : payload && typeof payload === "object"
-      ? ((payload as { categories?: unknown; data?: unknown }).categories ??
-        (payload as { data?: unknown }).data)
-      : null;
-
-  if (!Array.isArray(rawList)) {
-    return [];
-  }
-
-  return rawList
-    .map((item, index): WasteCategory | null => {
-      if (!item || typeof item !== "object") return null;
-      const record = item as RawCategory;
-      const name =
-        typeof record.name === "string"
-          ? record.name.trim()
-          : typeof record.title === "string"
-            ? record.title.trim()
-            : "";
-      if (!name) return null;
-
-      const id =
-        typeof record.id === "string"
-          ? record.id
-          : typeof record._id === "string"
-            ? record._id
-            : `${name}-${index}`;
-
-      const description =
-        typeof record.description === "string" && record.description.trim()
-          ? record.description.trim()
-          : "Verified collection and responsible recycling stream.";
-
-      const unit =
-        typeof record.unit === "string" && record.unit.trim()
-          ? record.unit.trim()
-          : undefined;
-
-      const pointsPerUnit =
-        typeof record.pointsPerUnit === "number"
-          ? record.pointsPerUnit
-          : undefined;
-
-      const ratePerUnit =
-        typeof record.ratePerUnit === "number"
-          ? record.ratePerUnit
-          : typeof record.pricePerKg === "number"
-            ? record.pricePerKg
-            : undefined;
-
-      return { id, name, description, unit, pointsPerUnit, ratePerUnit };
-    })
-    .filter((cat): cat is WasteCategory => cat !== null);
-}
+import { useCategories } from "@/lib/use-categories";
 
 export function CategoriesSection() {
-  const [categories, setCategories] = useState<WasteCategory[]>([]);
-  const [status, setStatus] = useState<"loading" | "success" | "error">(
-    "loading"
-  );
-  const [errorMessage, setErrorMessage] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
-
-  const retryFetch = useCallback(() => {
-    setStatus("loading");
-    setErrorMessage("");
-    setReloadKey((prev) => prev + 1);
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadCategories() {
-      try {
-        const response = await fetch(`${env.apiUrl}/api/categories`, {
-          method: "GET",
-          credentials: "include",
-          signal: controller.signal,
-        });
-
-        if (!response.ok) {
-          throw new Error(
-            `Categories service returned status ${response.status}`
-          );
-        }
-
-        const payload: unknown = await response.json();
-        if (controller.signal.aborted) return;
-
-        setCategories(normalizeCategories(payload));
-        setStatus("success");
-      } catch (err) {
-        if (controller.signal.aborted) return;
-        setErrorMessage(
-          err instanceof Error
-            ? err.message
-            : "Unable to load waste categories right now."
-        );
-        setStatus("error");
-      }
-    }
-
-    loadCategories();
-
-    return () => {
-      controller.abort();
-    };
-  }, [reloadKey]);
+  const { categories, status, errorMessage, retry } = useCategories();
 
   return (
     <section
@@ -209,7 +78,7 @@ export function CategoriesSection() {
               ) : null}
               <button
                 type="button"
-                onClick={retryFetch}
+                onClick={retry}
                 className="mt-5 inline-flex h-10 items-center justify-center rounded-full bg-emerald-600 px-5 text-sm font-medium text-white transition-colors hover:bg-emerald-700"
               >
                 Try Again
@@ -248,62 +117,76 @@ export function CategoriesSection() {
               </Link>
             </div>
           ) : (
-            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-              {categories.map((category) => (
-                <article
-                  key={category.id}
-                  className="group flex flex-col justify-between rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-3">
-                      <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
-                        <svg
-                          className="h-5 w-5"
-                          viewBox="0 0 24 24"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                          aria-hidden="true"
-                        >
-                          <path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5" />
-                          <path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12" />
-                          <path d="m14 16-3 3 3 3" />
-                          <path d="M8.293 13.596 7.196 9.5 3.1 10.598" />
-                          <path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843" />
-                          <path d="m13.378 9.633 4.096 1.098 1.097-4.096" />
-                        </svg>
-                      </span>
-
-                      {category.unit || category.pointsPerUnit !== undefined ? (
-                        <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                          {category.pointsPerUnit !== undefined
-                            ? `${category.pointsPerUnit} pts${category.unit ? ` / ${category.unit}` : ""}`
-                            : `Per ${category.unit}`}
+            <div className="space-y-8">
+              <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+                {categories.map((category) => (
+                  <article
+                    key={category.id}
+                    className="group flex flex-col justify-between rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs transition-all duration-200 hover:-translate-y-0.5 hover:border-emerald-300 hover:shadow-md"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-3">
+                        <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 transition-colors group-hover:bg-emerald-600 group-hover:text-white">
+                          <svg
+                            className="h-5 w-5"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                          >
+                            <path d="M7 19H4.815a1.83 1.83 0 0 1-1.57-.881 1.785 1.785 0 0 1-.004-1.784L7.196 9.5" />
+                            <path d="M11 19h8.203a1.83 1.83 0 0 0 1.556-.89 1.784 1.784 0 0 0 0-1.775l-1.226-2.12" />
+                            <path d="m14 16-3 3 3 3" />
+                            <path d="M8.293 13.596 7.196 9.5 3.1 10.598" />
+                            <path d="m9.344 5.811 1.093-1.892A1.83 1.83 0 0 1 11.985 3a1.784 1.784 0 0 1 1.546.888l3.943 6.843" />
+                            <path d="m13.378 9.633 4.096 1.098 1.097-4.096" />
+                          </svg>
                         </span>
-                      ) : null}
+
+                        {category.pricePerKg !== undefined ? (
+                          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                            ${category.pricePerKg.toFixed(2)} / kg
+                          </span>
+                        ) : category.pointsPerUnit !== undefined ? (
+                          <span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                            {category.pointsPerUnit} pts
+                            {category.unit ? ` / ${category.unit}` : ""}
+                          </span>
+                        ) : null}
+                      </div>
+
+                      <h3 className="mt-5 text-lg font-semibold text-zinc-900">
+                        {category.name}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-zinc-600">
+                        {category.description}
+                      </p>
                     </div>
 
-                    <h3 className="mt-5 text-lg font-semibold text-zinc-900">
-                      {category.name}
-                    </h3>
-                    <p className="mt-2 text-sm leading-relaxed text-zinc-600">
-                      {category.description}
-                    </p>
-                  </div>
+                    <div className="mt-6 border-t border-zinc-100 pt-4">
+                      <Link
+                        href="/waste-categories"
+                        className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 transition-colors hover:text-emerald-800"
+                      >
+                        View category details
+                        <span aria-hidden="true">&rarr;</span>
+                      </Link>
+                    </div>
+                  </article>
+                ))}
+              </div>
 
-                  <div className="mt-6 border-t border-zinc-100 pt-4">
-                    <Link
-                      href="/register"
-                      className="inline-flex items-center gap-1.5 text-sm font-medium text-emerald-700 transition-colors hover:text-emerald-800"
-                    >
-                      Schedule pickup
-                      <span aria-hidden="true">&rarr;</span>
-                    </Link>
-                  </div>
-                </article>
-              ))}
+              <div className="text-center">
+                <Link
+                  href="/waste-categories"
+                  className="inline-flex h-11 items-center justify-center rounded-full border border-emerald-200 bg-white px-6 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
+                >
+                  Explore All Waste Categories
+                </Link>
+              </div>
             </div>
           )}
         </div>
