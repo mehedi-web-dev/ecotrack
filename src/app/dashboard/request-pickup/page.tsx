@@ -990,12 +990,21 @@ export default function RequestPickupPage() {
             </div>
 
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
-              <Link
-                href="/dashboard"
-                className="inline-flex h-11 items-center justify-center rounded-full bg-emerald-600 px-7 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
-              >
-                Back to Dashboard
-              </Link>
+              {createdCollection._id ? (
+                <Link
+                  href={`/dashboard/requests/${createdCollection._id}`}
+                  className="inline-flex h-11 items-center justify-center rounded-full bg-emerald-600 px-7 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  View Request Details
+                </Link>
+              ) : (
+                <Link
+                  href="/dashboard/requests"
+                  className="inline-flex h-11 items-center justify-center rounded-full bg-emerald-600 px-7 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  View My Requests
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={handleResetWizard}

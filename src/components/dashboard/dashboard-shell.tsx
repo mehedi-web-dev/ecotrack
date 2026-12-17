@@ -15,6 +15,7 @@ interface DashboardShellProps {
 const SIDEBAR_LINKS = [
   { label: "Overview", href: "/dashboard" },
   { label: "Request Pickup", href: "/dashboard/request-pickup" },
+  { label: "My Requests", href: "/dashboard/requests" },
   { label: "Profile", href: "/dashboard/profile" },
 ] as const;
 
@@ -82,7 +83,11 @@ export function DashboardShell({
 
           <nav aria-label="Customer dashboard" className="mt-2 space-y-1">
             {SIDEBAR_LINKS.map((item) => {
-              const active = pathname === item.href;
+              const active =
+                item.href === "/dashboard"
+                  ? pathname === "/dashboard"
+                  : pathname === item.href ||
+                    pathname.startsWith(`${item.href}/`);
               return (
                 <Link
                   key={item.href}
@@ -213,7 +218,11 @@ export function DashboardShell({
             <div className="border-t border-emerald-100 bg-white px-4 pb-4 pt-3">
               <nav aria-label="Mobile dashboard" className="space-y-1">
                 {SIDEBAR_LINKS.map((item) => {
-                  const active = pathname === item.href;
+                  const active =
+                    item.href === "/dashboard"
+                      ? pathname === "/dashboard"
+                      : pathname === item.href ||
+                        pathname.startsWith(`${item.href}/`);
                   return (
                     <Link
                       key={item.href}
