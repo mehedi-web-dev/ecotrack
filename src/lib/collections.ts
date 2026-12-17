@@ -99,6 +99,42 @@ export interface CustomerStats {
   statusBreakdown: Record<CollectionStatus, number>;
 }
 
+export interface AdminMonthlyTrend {
+  month: string;
+  totalRequests: number;
+  completedRequests: number;
+  cancelledRequests: number;
+  estimatedWeightKg: number;
+  collectedWeightKg: number;
+  estimatedRevenue: number;
+  collectedRevenue: number;
+}
+
+export interface AdminDashboardStats {
+  totalCustomers: number;
+  totalOperators: number;
+  totalRequests: number;
+  pendingRequests: number;
+  approvedRequests: number;
+  assignedRequests: number;
+  scheduledRequests: number;
+  collectedRequests: number;
+  completedRequests: number;
+  cancelledRequests: number;
+  totalEstimatedWeightKg: number;
+  totalCollectedWeightKg: number;
+  totalEstimatedRevenue: number;
+  totalCollectedRevenue: number;
+  unpaidRequests: number;
+  totalCategories: number;
+  activeCategories: number;
+  totalServiceAreas: number;
+  activeServiceAreas: number;
+  statusBreakdown: Record<CollectionStatus, number>;
+  recentRequests: CollectionRecord[];
+  monthlyTrends: AdminMonthlyTrend[];
+}
+
 export interface AssignedOperatorInfo {
   id?: string;
   name?: string;
