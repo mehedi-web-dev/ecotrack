@@ -14,6 +14,7 @@ interface DashboardShellProps {
 
 const SIDEBAR_LINKS = [
   { label: "Overview", href: "/dashboard" },
+  { label: "Request Pickup", href: "/dashboard/request-pickup" },
   { label: "Profile", href: "/dashboard/profile" },
 ] as const;
 
