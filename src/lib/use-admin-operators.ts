@@ -2,10 +2,30 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "./auth";
-import { readApiError, type AdminOperator } from "./collections";
+import {
+  readApiError,
+  type AdminOperator,
+  type PaginationMeta,
+} from "./collections";
 
-export function useAdminOperators() {
+interface UseAdminOperatorsOptions {
+  search?: string;
+  page?: number;
+  limit?: number;
+}
+
+export function useAdminOperators(options: UseAdminOperatorsOptions = {}) {
+  const search = options.search ?? "";
+  const page = options.page ?? 1;
+  const limit = options.limit ?? 100;
+
   const [operators, setOperators] = useState<AdminOperator[]>([]);
+  const [pagination, setPagination] = useState<PaginationMeta>({
+    total: 0,
+    page,
+    limit,
+    totalPages: 1,
+  });
   const [status, setStatus] = useState<"loading" | "ready" | "error">(
     "loading"
   );
@@ -18,12 +38,26 @@ export function useAdminOperators() {
     setReloadKey((prev) => prev + 1);
   }, []);
 
+  const refresh = useCallback(() => {
+    setReloadKey((prev) => prev + 1);
+  }, []);
+
   useEffect(() => {
     let active = true;
 
     async function loadOperators() {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+      });
+      if (search.trim()) {
+        params.set("search", search.trim());
+      }
+
       try {
-        const response = await apiFetch("/api/admin/operators?limit=100");
+        const response = await apiFetch(
+          `/api/admin/operators?${params.toString()}`
+        );
         if (!active) return;
 
         if (!response.ok) {
@@ -37,10 +71,14 @@ export function useAdminOperators() {
 
         const data = (await response.json()) as {
           operators?: AdminOperator[];
+          pagination?: PaginationMeta;
         };
         if (!active) return;
 
         setOperators(Array.isArray(data.operators) ? data.operators : []);
+        if (data.pagination) {
+          setPagination(data.pagination);
+        }
         setStatus("ready");
       } catch (err) {
         if (!active) return;
@@ -56,7 +94,7 @@ export function useAdminOperators() {
     return () => {
       active = false;
     };
-  }, [reloadKey]);
+  }, [search, page, limit, reloadKey]);
 
-  return { operators, status, errorMessage, retry };
+  return { operators, pagination, status, errorMessage, retry, refresh };
 }
