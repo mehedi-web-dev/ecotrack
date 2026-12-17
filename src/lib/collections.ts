@@ -19,6 +19,17 @@ export const CANCELLABLE_COLLECTION_STATUSES = new Set<string>([
   "SCHEDULED",
 ]);
 
+export const SCHEDULABLE_COLLECTION_STATUSES = new Set<string>([
+  "APPROVED",
+  "ASSIGNED",
+  "SCHEDULED",
+]);
+
+export const RECORDABLE_COLLECTION_STATUSES = new Set<string>([
+  "ASSIGNED",
+  "SCHEDULED",
+]);
+
 export const TIMELINE_STEPS: readonly CollectionStatus[] = [
   "REQUESTED",
   "APPROVED",
@@ -36,6 +47,23 @@ export interface CollectionItem {
   estimatedAmount: number;
   actualWeightKg?: number;
   actualAmount?: number;
+  finalAmount?: number;
+}
+
+export interface OperatorCollectionCustomer {
+  id: string;
+  name?: string;
+  email?: string;
+}
+
+export interface OperatorStats {
+  totalRequests: number;
+  pendingPickups: number;
+  collectedRequests: number;
+  completedRequests: number;
+  cancelledRequests: number;
+  totalEstimatedWeightKg: number;
+  statusBreakdown: Record<CollectionStatus, number>;
 }
 
 export interface AssignedOperatorInfo {
@@ -52,6 +80,7 @@ export interface CollectionRecord {
   items: CollectionItem[];
   totalEstimatedWeightKg: number;
   totalActualWeightKg?: number;
+  finalWeightKg?: number;
   estimatedFee: number;
   finalFee?: number;
   pickupAddress: string;
@@ -59,9 +88,13 @@ export interface CollectionRecord {
   preferredDate: string;
   scheduledDate?: string;
   timeSlot: string;
+  scheduledTimeSlot?: string;
+  scheduleNotes?: string;
   instructions?: string;
   collectionNotes?: string;
+  proofUrl?: string;
   recyclingSummary?: string;
+  customer?: OperatorCollectionCustomer | null;
   operator?: AssignedOperatorInfo | string;
   operatorName?: string;
   status: CollectionStatus | string;

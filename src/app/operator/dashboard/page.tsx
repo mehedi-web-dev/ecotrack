@@ -6,204 +6,221 @@ import { OperatorGuard } from "@/components/operator/operator-guard";
 import { OperatorShell } from "@/components/operator/operator-shell";
 import { apiFetch } from "@/lib/auth";
 import { useSession } from "@/lib/auth-client";
-
-interface ProtectedOperatorResponse {
-  message?: string;
-  user?: {
-    id?: string;
-    role?: string;
-  };
-}
-
-const OPERATOR_SUMMARY_CARDS = [
-  { label: "Total Assigned Requests", helper: "All pickups assigned to you" },
-  { label: "New Assigned Requests", helper: "Newly assigned pickups" },
-  { label: "Scheduled Pickups", helper: "Upcoming scheduled collections" },
-  { label: "Collected Requests", helper: "Picked up & weighed" },
-  { label: "Completed Requests", helper: "Finished & verified" },
-  { label: "Total Collected Waste Weight", helper: "Measured in kg" },
-] as const;
+import {
+  COLLECTION_STATUS_LIST,
+  getStatusBadgeClasses,
+  readApiError,
+  type OperatorStats,
+} from "@/lib/collections";
 
 export default function OperatorDashboardPage() {
   const { data: session } = useSession();
 
-  const [apiStatus, setApiStatus] = useState<"loading" | "ready" | "error">(
+  const [stats, setStats] = useState<OperatorStats | null>(null);
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
     "loading"
   );
-  const [apiError, setApiError] = useState("");
-  const [verifiedOperatorId, setVerifiedOperatorId] = useState<string | null>(
-    null
-  );
+  const [errorMessage, setErrorMessage] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
   const retry = useCallback(() => {
-    setApiStatus("loading");
-    setApiError("");
+    setLoadState("loading");
+    setErrorMessage("");
     setReloadKey((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
     let active = true;
 
-    async function verifyOperatorAccess() {
+    async function loadStats() {
       try {
-        const response = await apiFetch("/api/protected/operator");
+        const response = await apiFetch("/api/operator/collections/stats");
         if (!active) return;
 
         if (!response.ok) {
           throw new Error(
-            `Backend operator check returned status ${response.status}`
+            await readApiError(
+              response,
+              `Failed to load operator statistics (status ${response.status})`
+            )
           );
         }
 
-        const data = (await response.json()) as ProtectedOperatorResponse;
+        const data = (await response.json()) as { stats?: OperatorStats };
         if (!active) return;
 
-        setVerifiedOperatorId(data.user?.id ?? session?.user?.id ?? null);
-        setApiStatus("ready");
+        if (!data.stats) {
+          throw new Error("Unexpected response from operator statistics.");
+        }
+
+        setStats(data.stats);
+        setLoadState("ready");
       } catch (err) {
         if (!active) return;
-        setApiError(
+        setErrorMessage(
           err instanceof Error
             ? err.message
-            : "Unable to verify authenticated operator API access."
+            : "Unable to load operator statistics."
         );
-        setApiStatus("error");
+        setLoadState("error");
       }
     }
 
-    verifyOperatorAccess();
+    loadStats();
 
     return () => {
       active = false;
     };
-  }, [reloadKey, session?.user?.id]);
+  }, [reloadKey]);
+
+  const summaryCards = stats
+    ? [
+        {
+          label: "Total Assigned Requests",
+          value: String(stats.totalRequests),
+          helper: "All pickups assigned to you",
+        },
+        {
+          label: "Pending Pickups",
+          value: String(stats.pendingPickups),
+          helper: "Approved, assigned, or scheduled",
+        },
+        {
+          label: "Scheduled Pickups",
+          value: String(stats.statusBreakdown.SCHEDULED ?? 0),
+          helper: "Confirmed pickup dates",
+        },
+        {
+          label: "Collected Requests",
+          value: String(stats.collectedRequests),
+          helper: "Picked up & weighed",
+        },
+        {
+          label: "Completed Requests",
+          value: String(stats.completedRequests),
+          helper: "Finished & verified",
+        },
+        {
+          label: "Total Estimated Weight",
+          value: `${stats.totalEstimatedWeightKg.toFixed(2)} kg`,
+          helper: "Active assigned requests",
+        },
+      ]
+    : [];
 
   return (
     <OperatorGuard>
       <OperatorShell
         title={`Operator Dashboard${session?.user?.name ? ` — ${session.user.name}` : ""}`}
-        subtitle="Track assigned waste pickups, collection statistics, and category distribution."
+        subtitle="Track assigned waste pickups, collection statistics, and status breakdown."
       >
-        {/* Backend Verification Banner */}
-        {apiStatus === "loading" ? (
-          <div className="mb-8 flex items-center gap-3 rounded-2xl border border-emerald-100 bg-white p-4 text-sm text-zinc-600 shadow-xs">
-            <span
-              className="h-4 w-4 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600"
-              aria-hidden="true"
-            />
-            <span>Verifying authenticated operator session...</span>
+        {loadState === "loading" ? (
+          <div className="space-y-6">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="h-28 animate-pulse rounded-2xl border border-emerald-100 bg-white"
+                />
+              ))}
+            </div>
+            <div className="h-48 animate-pulse rounded-2xl border border-emerald-100 bg-white" />
           </div>
-        ) : apiStatus === "error" ? (
+        ) : loadState === "error" || !stats ? (
           <div
             role="alert"
-            className="mb-8 flex flex-col justify-between gap-4 rounded-2xl border border-amber-200 bg-amber-50/70 p-5 sm:flex-row sm:items-center"
+            className="rounded-2xl border border-amber-200 bg-amber-50/70 p-8 text-center"
           >
-            <div>
-              <p className="text-sm font-semibold text-zinc-900">
-                Operator API verification unavailable
-              </p>
-              <p className="mt-1 text-xs text-zinc-600">
-                {apiError ||
-                  "Could not reach /api/protected/operator with your JWT session."}
-              </p>
-            </div>
+            <h2 className="text-base font-semibold text-zinc-900">
+              Unable to load operator statistics
+            </h2>
+            <p className="mt-1.5 text-sm text-zinc-600">{errorMessage}</p>
             <button
               type="button"
               onClick={retry}
-              className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+              className="mt-4 inline-flex h-10 items-center justify-center rounded-full bg-emerald-600 px-6 text-sm font-semibold text-white transition-colors hover:bg-emerald-700"
             >
-              Retry Connection
+              Retry
             </button>
           </div>
         ) : (
-          <div className="mb-8 flex flex-col justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/70 px-5 py-3.5 text-sm sm:flex-row sm:items-center">
-            <p className="font-medium text-emerald-900">
-              Authenticated operator JWT session verified with Express backend.
-            </p>
-            {verifiedOperatorId ? (
-              <span className="font-mono text-xs text-emerald-700">
-                ID: {verifiedOperatorId}
-              </span>
-            ) : null}
+          <div className="space-y-8">
+            {/* Summary Cards */}
+            <section aria-labelledby="operator-summary-heading">
+              <h2 id="operator-summary-heading" className="sr-only">
+                Operator summary metrics
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {summaryCards.map((card) => (
+                  <div
+                    key={card.label}
+                    className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs"
+                  >
+                    <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                      {card.label}
+                    </p>
+                    <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
+                      {card.value}
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-500">{card.helper}</p>
+                  </div>
+                ))}
+              </div>
+            </section>
+
+            {/* Status Breakdown */}
+            <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold text-zinc-900">
+                    Request Status Breakdown
+                  </h2>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Live distribution of assigned collection requests by status.
+                  </p>
+                </div>
+                <Link
+                  href="/operator/requests"
+                  className="inline-flex h-9 items-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
+                >
+                  View Assigned Requests
+                </Link>
+              </div>
+
+              {stats.totalRequests === 0 ? (
+                <div className="mt-5 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/25 p-6 text-center">
+                  <p className="text-sm font-medium text-zinc-800">
+                    No collection requests assigned yet
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-600">
+                    When an administrator assigns pickup requests to you,
+                    statistics and status counts will appear here.
+                  </p>
+                </div>
+              ) : (
+                <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {COLLECTION_STATUS_LIST.map((statusKey) => (
+                    <div
+                      key={statusKey}
+                      className="flex items-center justify-between rounded-xl border border-zinc-100 bg-emerald-50/25 px-4 py-3"
+                    >
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClasses(
+                          statusKey
+                        )}`}
+                      >
+                        {statusKey}
+                      </span>
+                      <span className="font-mono text-base font-bold text-zinc-900">
+                        {stats.statusBreakdown[statusKey] ?? 0}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
           </div>
         )}
-
-        {/* Overview Summary Cards */}
-        <section aria-labelledby="operator-summary-heading">
-          <h2 id="operator-summary-heading" className="sr-only">
-            Operator summary metrics
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {OPERATOR_SUMMARY_CARDS.map((card) => (
-              <div
-                key={card.label}
-                className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs"
-              >
-                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  {card.label}
-                </p>
-                {apiStatus === "loading" ? (
-                  <div className="mt-3 h-8 w-20 animate-pulse rounded bg-emerald-50" />
-                ) : (
-                  <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
-                    —
-                  </p>
-                )}
-                <p className="mt-1 text-xs text-zinc-500">{card.helper}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Collection Statistics & Waste Category Distribution */}
-        <div className="mt-8 grid gap-6 lg:grid-cols-2">
-          <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">
-            <h2 className="text-base font-semibold text-zinc-900">
-              Collection Statistics
-            </h2>
-            <p className="mt-1 text-xs text-zinc-500">
-              Breakdown of assigned, scheduled, collected, and completed jobs.
-            </p>
-            <div className="mt-5 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/25 p-6 text-center">
-              <p className="text-sm font-medium text-zinc-800">
-                Operator statistics endpoint not yet implemented
-              </p>
-              <p className="mt-1 text-xs text-zinc-600">
-                Live operator metrics will appear here once the backend
-                statistics endpoint is available.
-              </p>
-            </div>
-          </section>
-
-          <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">
-            <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-semibold text-zinc-900">
-                  Waste Category Distribution
-                </h2>
-                <p className="mt-1 text-xs text-zinc-500">
-                  Collected weight share across waste streams.
-                </p>
-              </div>
-              <Link
-                href="/operator/requests"
-                className="inline-flex h-9 items-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white hover:bg-emerald-700"
-              >
-                Assigned Requests
-              </Link>
-            </div>
-            <div className="mt-5 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/25 p-6 text-center">
-              <p className="text-sm font-medium text-zinc-800">
-                No category distribution data available yet
-              </p>
-              <p className="mt-1 text-xs text-zinc-600">
-                Distribution metrics will populate from verified operator
-                collection records.
-              </p>
-            </div>
-          </section>
-        </div>
       </OperatorShell>
     </OperatorGuard>
   );
