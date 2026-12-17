@@ -16,6 +16,7 @@ const ADMIN_LINKS = [
   { label: "Overview", href: "/admin/dashboard" },
   { label: "Collection Requests", href: "/admin/collections" },
   { label: "Categories", href: "/admin/categories" },
+  { label: "Service Areas", href: "/admin/areas" },
 ] as const;
 
 export function AdminShell({ title, subtitle, children }: AdminShellProps) {
