@@ -1,3 +1,38 @@
+# EcoTrack (`ecotrack`)
+
+Next.js App Router application bootstrapped with Create Next App.
+
+## Tech Stack
+
+- **Framework:** Next.js `16.5.2` (App Router, `src/app/`), React `19.3.1`
+- **Compiler & Bundler:** React Compiler (`reactCompiler: true` in `next.config.ts`) + Turbopack (`@tailwindcss/turbopack`)
+- **Styling:** Tailwind CSS v4 (`@import "tailwindcss";` and `@theme inline` in `src/app/globals.css`), Geist & Geist Mono fonts via `next/font/google`
+- **Language:** TypeScript (`strict: true`, path alias `@/*` -> `./src/*`)
+- **Linting:** ESLint 10 flat config (`eslint.config.mjs`) with `eslint-config-next/core-web-vitals` and `eslint-config-next/typescript`
+
+## Commands
+
+```bash
+npm run dev     # Start Next.js development server
+npm run build   # Production build
+npm run start   # Start production server
+npm run lint    # Run ESLint
+```
+
+## Project Structure
+
+- `src/app/` — App Router pages, layouts, global styles (`layout.tsx`, `page.tsx`, `globals.css`, `favicon.ico`)
+- `public/` — Static assets served from `/`
+- `next.config.ts` — Next.js configuration (React Compiler + Turbopack CSS loader)
+- `tsconfig.json` — TypeScript configuration (`@/*` alias to `./src/*`)
+- `eslint.config.mjs` — ESLint flat config
+
+## Conventions
+
+- Use the `@/*` path alias for imports from `src/`.
+- Follow Next.js App Router conventions (Server Components by default; add `"use client"` only when client interactivity or browser APIs are needed).
+- Keep `tsconfig.json` strictness intact; run `npm run lint` and `npm run build` to verify changes.
+
 <!-- BEGIN:nextjs-agent-rules -->
 
 ## This is NOT the Next.js you know
