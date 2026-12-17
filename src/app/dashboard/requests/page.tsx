@@ -315,9 +315,10 @@ export default function CustomerRequestsPage() {
                 <thead className="border-b border-emerald-100 bg-emerald-50/50 text-xs font-semibold uppercase tracking-wider text-zinc-600">
                   <tr>
                     <th className="px-5 py-3.5">Request #</th>
-                    <th className="px-5 py-3.5">Categories</th>
-                    <th className="px-5 py-3.5">Est. Weight</th>
+                    <th className="px-5 py-3.5">Submitted</th>
                     <th className="px-5 py-3.5">Pickup Date</th>
+                    <th className="px-5 py-3.5">Est. Weight</th>
+                    <th className="px-5 py-3.5">Est. Fee</th>
                     <th className="px-5 py-3.5">Status</th>
                     <th className="px-5 py-3.5">Payment</th>
                     <th className="px-5 py-3.5 text-right">Action</th>
@@ -325,9 +326,6 @@ export default function CustomerRequestsPage() {
                 </thead>
                 <tbody className="divide-y divide-zinc-100">
                   {requests.map((item) => {
-                    const categoryNames = Array.isArray(item.items)
-                      ? item.items.map((i) => i.categoryName).filter(Boolean)
-                      : [];
                     return (
                       <tr
                         key={item._id}
@@ -336,23 +334,17 @@ export default function CustomerRequestsPage() {
                         <td className="px-5 py-4 font-mono text-xs font-semibold text-zinc-900">
                           {item.requestNumber}
                         </td>
-                        <td className="px-5 py-4">
-                          <div className="flex flex-wrap gap-1">
-                            {categoryNames.map((name) => (
-                              <span
-                                key={name}
-                                className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-800"
-                              >
-                                {name}
-                              </span>
-                            ))}
-                          </div>
+                        <td className="px-5 py-4 text-zinc-600">
+                          {formatDate(item.createdAt)}
+                        </td>
+                        <td className="px-5 py-4 text-zinc-700">
+                          {formatDate(item.scheduledDate || item.preferredDate)}
                         </td>
                         <td className="px-5 py-4 font-mono text-zinc-700">
                           {item.totalEstimatedWeightKg.toFixed(2)} kg
                         </td>
-                        <td className="px-5 py-4 text-zinc-700">
-                          {formatDate(item.scheduledDate || item.preferredDate)}
+                        <td className="px-5 py-4 font-mono font-semibold text-zinc-900">
+                          ${item.estimatedFee.toFixed(2)}
                         </td>
                         <td className="px-5 py-4">
                           <span

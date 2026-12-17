@@ -66,6 +66,17 @@ export interface OperatorStats {
   statusBreakdown: Record<CollectionStatus, number>;
 }
 
+export interface CustomerStats {
+  totalRequests: number;
+  activeRequests: number;
+  completedRequests: number;
+  cancelledRequests: number;
+  unpaidRequests: number;
+  totalEstimatedWeightKg: number;
+  totalEstimatedFee: number;
+  statusBreakdown: Record<CollectionStatus, number>;
+}
+
 export interface AssignedOperatorInfo {
   id?: string;
   name?: string;
