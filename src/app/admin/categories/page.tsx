@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { ImageUploadField } from "@/components/ui/image-upload-field";
 import { apiFetch } from "@/lib/auth";
 
 interface AdminCategory {
@@ -627,25 +628,16 @@ export default function AdminCategoriesPage() {
                   />
                 </div>
 
-                <div className="space-y-1.5">
-                  <label
-                    htmlFor="cat-image"
-                    className="block text-sm font-medium text-zinc-800"
-                  >
-                    Image URL
-                  </label>
-                  <input
-                    id="cat-image"
-                    type="text"
-                    required
-                    value={form.image}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, image: e.target.value }))
-                    }
-                    placeholder="https://example.com/plastics.jpg"
-                    className="h-10 w-full rounded-xl border border-zinc-200 px-3.5 text-sm outline-none focus:border-emerald-600"
-                  />
-                </div>
+                <ImageUploadField
+                  label="Category Image"
+                  purpose="category"
+                  required
+                  value={form.image}
+                  onChange={(url) =>
+                    setForm((prev) => ({ ...prev, image: url }))
+                  }
+                  disabled={isSubmitting}
+                />
 
                 <div className="space-y-1.5">
                   <label

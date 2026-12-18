@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { OperatorGuard } from "@/components/operator/operator-guard";
 import { OperatorShell } from "@/components/operator/operator-shell";
+import { ImageUploadField } from "@/components/ui/image-upload-field";
 import { apiFetch } from "@/lib/auth";
 import {
   RECORDABLE_COLLECTION_STATUSES,
@@ -731,22 +732,13 @@ export default function OperatorRequestDetailsPage() {
                       />
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="rec-proof"
-                        className="block text-xs font-medium text-zinc-700"
-                      >
-                        Proof Photo URL (Optional)
-                      </label>
-                      <input
-                        id="rec-proof"
-                        type="url"
-                        value={proofUrl}
-                        onChange={(e) => setProofUrl(e.target.value)}
-                        placeholder="https://example.com/pickup-proof.jpg"
-                        className="h-10 w-full rounded-xl border border-zinc-200 px-3 text-sm outline-none focus:border-emerald-600"
-                      />
-                    </div>
+                    <ImageUploadField
+                      label="Proof Photo (Optional)"
+                      purpose="proof"
+                      value={proofUrl}
+                      onChange={(url) => setProofUrl(url)}
+                      disabled={isRecording}
+                    />
 
                     <button
                       type="submit"

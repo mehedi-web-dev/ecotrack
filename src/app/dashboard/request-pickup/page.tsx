@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { CustomerGuard } from "@/components/dashboard/customer-guard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { ImageUploadField } from "@/components/ui/image-upload-field";
 import { fetchAreas, type ServiceArea } from "@/lib/areas";
 import { apiFetch } from "@/lib/auth";
 import type { WasteCategory } from "@/lib/categories";
@@ -574,28 +575,14 @@ export default function RequestPickupPage() {
                         />
                       </div>
 
-                      <div className="space-y-1.5">
-                        <label
-                          htmlFor={`image-${category.id}`}
-                          className="block text-xs font-medium text-zinc-700"
-                        >
-                          Optional Waste Image URL
-                        </label>
-                        <input
-                          id={`image-${category.id}`}
-                          type="url"
-                          value={draft.imageUrl}
-                          onChange={(e) =>
-                            updateItemDraft(
-                              category.id,
-                              "imageUrl",
-                              e.target.value
-                            )
-                          }
-                          placeholder="https://example.com/waste-photo.jpg"
-                          className="h-10 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm outline-none focus:border-emerald-600"
-                        />
-                      </div>
+                      <ImageUploadField
+                        label="Optional Waste Image"
+                        purpose="general"
+                        value={draft.imageUrl}
+                        onChange={(url) =>
+                          updateItemDraft(category.id, "imageUrl", url)
+                        }
+                      />
                     </div>
 
                     <div className="mt-4 space-y-1.5">
