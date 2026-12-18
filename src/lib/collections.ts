@@ -193,6 +193,20 @@ export interface PaginationMeta {
   totalPages: number;
 }
 
+export interface PaymentRecord {
+  _id: string;
+  collectionId: string;
+  requestNumber: string;
+  customerId: string;
+  stripeSessionId?: string;
+  amount: number;
+  amountCents?: number;
+  currency: string;
+  status: PaymentStatus | string;
+  paidAt?: string;
+  createdAt: string;
+}
+
 export function getStatusBadgeClasses(status: string): string {
   switch (status) {
     case "COMPLETED":

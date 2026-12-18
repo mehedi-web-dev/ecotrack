@@ -16,6 +16,7 @@ const SIDEBAR_LINKS = [
   { label: "Overview", href: "/dashboard" },
   { label: "Request Pickup", href: "/dashboard/request-pickup" },
   { label: "My Requests", href: "/dashboard/requests" },
+  { label: "Payment History", href: "/dashboard/payments" },
   { label: "Profile", href: "/dashboard/profile" },
 ] as const;
 

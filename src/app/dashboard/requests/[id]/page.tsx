@@ -50,6 +50,7 @@ export default function CustomerRequestDetailsPage() {
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
+  const [isStartingCheckout, setIsStartingCheckout] = useState(false);
   const [cancelFeedback, setCancelFeedback] = useState<{
     type: "success" | "error";
     message: string;
@@ -155,6 +156,56 @@ export default function CustomerRequestDetailsPage() {
     }
   }
 
+  const canPay = Boolean(
+    collection &&
+      collection.status === "COLLECTED" &&
+      collection.paymentStatus === "UNPAID"
+  );
+
+  async function handlePayNow() {
+    if (!collection || !canPay || isStartingCheckout) return;
+    setIsStartingCheckout(true);
+    setCancelFeedback(null);
+
+    try {
+      const response = await apiFetch("/api/payments/create-checkout-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ collectionId: collection._id }),
+      });
+
+      if (!response.ok) {
+        setCancelFeedback({
+          type: "error",
+          message: await readApiError(
+            response,
+            "Unable to start Stripe Checkout session."
+          ),
+        });
+        setIsStartingCheckout(false);
+        return;
+      }
+
+      const data = (await response.json()) as { url?: string };
+      if (!data.url) {
+        setCancelFeedback({
+          type: "error",
+          message: "Stripe Checkout URL was not returned by the server.",
+        });
+        setIsStartingCheckout(false);
+        return;
+      }
+
+      window.location.assign(data.url);
+    } catch {
+      setCancelFeedback({
+        type: "error",
+        message: "Network error while starting payment checkout.",
+      });
+      setIsStartingCheckout(false);
+    }
+  }
+
   const canCancel = Boolean(
     collection && CANCELLABLE_COLLECTION_STATUSES.has(collection.status)
   );
@@ -255,15 +306,27 @@ export default function CustomerRequestDetailsPage() {
                 </p>
               </div>
 
-              {canCancel ? (
-                <button
-                  type="button"
-                  onClick={() => setShowCancelConfirm(true)}
-                  className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white px-5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
-                >
-                  Cancel Request
-                </button>
-              ) : null}
+              <div className="flex flex-wrap gap-2.5">
+                {canPay ? (
+                  <button
+                    type="button"
+                    disabled={isStartingCheckout}
+                    onClick={handlePayNow}
+                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-5 text-sm font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                  >
+                    {isStartingCheckout ? "Redirecting to Stripe..." : "Pay Now"}
+                  </button>
+                ) : null}
+                {canCancel ? (
+                  <button
+                    type="button"
+                    onClick={() => setShowCancelConfirm(true)}
+                    className="inline-flex h-10 shrink-0 items-center justify-center rounded-full border border-red-200 bg-white px-5 text-sm font-semibold text-red-600 transition-colors hover:bg-red-50"
+                  >
+                    Cancel Request
+                  </button>
+                ) : null}
+              </div>
             </section>
 
             {/* Visual Status Timeline */}
