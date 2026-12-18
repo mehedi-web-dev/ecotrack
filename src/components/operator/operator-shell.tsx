@@ -15,6 +15,7 @@ interface OperatorShellProps {
 const OPERATOR_LINKS = [
   { label: "Overview", href: "/operator/dashboard" },
   { label: "Assigned Requests", href: "/operator/requests" },
+  { label: "Recycling", href: "/operator/recycling" },
 ] as const;
 
 export function OperatorShell({

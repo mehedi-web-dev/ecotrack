@@ -13,6 +13,9 @@ export type CollectionStatus = (typeof COLLECTION_STATUS_LIST)[number];
 export const PAYMENT_STATUS_LIST = ["UNPAID", "PAID"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUS_LIST)[number];
 
+export const RECYCLING_STATUS_LIST = ["PENDING", "PROCESSED"] as const;
+export type RecyclingStatus = (typeof RECYCLING_STATUS_LIST)[number];
+
 export const CANCELLABLE_COLLECTION_STATUSES = new Set<string>([
   "REQUESTED",
   "APPROVED",
@@ -61,6 +64,9 @@ export interface CollectionItem {
   actualWeightKg?: number;
   actualAmount?: number;
   finalAmount?: number;
+  processingStatus?: RecyclingStatus | string;
+  processingNotes?: string;
+  processedAt?: string;
 }
 
 export interface OperatorCollectionCustomer {
@@ -163,6 +169,8 @@ export interface CollectionRecord {
   collectionNotes?: string;
   proofUrl?: string;
   recyclingSummary?: string;
+  recyclingStatus?: RecyclingStatus | string;
+  collectedAt?: string;
   customer?: OperatorCollectionCustomer | null;
   assignedOperator?: OperatorCollectionCustomer | null;
   assignedOperatorId?: string;
