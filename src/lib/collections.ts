@@ -66,7 +66,8 @@ export interface CollectionItem {
   finalAmount?: number;
   processingStatus?: RecyclingStatus | string;
   processingNotes?: string;
-  processedAt?: string;
+  processedAt?: string | null;
+  processedBy?: string | null;
 }
 
 export interface OperatorCollectionCustomer {
