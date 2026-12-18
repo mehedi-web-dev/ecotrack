@@ -23,6 +23,20 @@ function AuthCallbackContent() {
         return;
       }
 
+      const handoffCode = searchParams.get("code");
+      if (handoffCode) {
+        try {
+          await fetch("/api/auth/exchange-handoff", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            credentials: "include",
+            body: JSON.stringify({ code: handoffCode }),
+          });
+        } catch {
+          // Fall through to getSession()
+        }
+      }
+
       for (let attempt = 0; attempt < 2; attempt += 1) {
         try {
           const { data } = await getSession({

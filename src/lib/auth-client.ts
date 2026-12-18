@@ -8,7 +8,7 @@ import { env } from "./env";
  * for authenticating requests to protected Express API routes.
  */
 export const authClient = createAuthClient({
-  baseURL: env.apiUrl,
+  baseURL: typeof window !== "undefined" ? window.location.origin : env.apiUrl,
   fetchOptions: {
     credentials: "include",
   },
