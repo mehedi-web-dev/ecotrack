@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { signOutAndClear } from "@/lib/auth";
+import { RecyclingChatbot } from "@/components/chatbot/recycling-chatbot";
 
 interface AdminShellProps {
   title: string;
@@ -279,6 +280,7 @@ export function AdminShell({ title, subtitle, children }: AdminShellProps) {
           </div>
         </main>
       </div>
+      <RecyclingChatbot />
     </div>
   );
 }

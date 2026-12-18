@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RecyclingChatbot } from "@/components/chatbot/recycling-chatbot";
 import { CategoriesSection } from "@/components/home/categories-section";
 import { Footer } from "@/components/home/footer";
 import { HeroIllustration } from "@/components/home/hero-illustration";
@@ -410,6 +411,7 @@ export default function Home() {
       </main>
 
       <Footer />
+      <RecyclingChatbot />
     </div>
   );
 }

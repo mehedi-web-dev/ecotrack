@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { signOutAndClear } from "@/lib/auth";
+import { RecyclingChatbot } from "@/components/chatbot/recycling-chatbot";
 
 interface DashboardShellProps {
   title: string;
@@ -282,6 +283,7 @@ export function DashboardShell({
           </div>
         </main>
       </div>
+      <RecyclingChatbot />
     </div>
   );
 }

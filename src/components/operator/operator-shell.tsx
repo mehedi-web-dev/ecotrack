@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { signOutAndClear } from "@/lib/auth";
+import { RecyclingChatbot } from "@/components/chatbot/recycling-chatbot";
 
 interface OperatorShellProps {
   title: string;
@@ -280,6 +281,7 @@ export function OperatorShell({
           </div>
         </main>
       </div>
+      <RecyclingChatbot />
     </div>
   );
 }
