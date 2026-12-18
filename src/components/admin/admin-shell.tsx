@@ -18,6 +18,7 @@ const ADMIN_LINKS = [
   { label: "Collection Requests", href: "/admin/collections" },
   { label: "Recycling", href: "/admin/recycling" },
   { label: "Operators", href: "/admin/operators" },
+  { label: "Services", href: "/admin/services" },
   { label: "Categories", href: "/admin/categories" },
   { label: "Service Areas", href: "/admin/areas" },
 ] as const;
