@@ -1,19 +1,30 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { getSession, signIn, useSession } from "@/lib/auth-client";
 import { getRoleRedirectPath } from "@/lib/auth-roles";
 
-export default function LoginPage() {
+function formatOAuthError(errorCode: string): string {
+  if (errorCode === "session_not_found") {
+    return "Google sign-in completed, but your session cookie could not be read. Please ensure third-party cookies are enabled for this site or sign in with email and password.";
+  }
+  return `Authentication failed (${errorCode}). Please try again.`;
+}
+
+function LoginPageContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
   const { data: session, isPending } = useSession();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(() => {
+    const err = searchParams.get("error");
+    return err ? formatOAuthError(err) : "";
+  });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
@@ -144,5 +155,13 @@ export default function LoginPage() {
         </form>
       </div>
     </AuthShell>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={null}>
+      <LoginPageContent />
+    </Suspense>
   );
 }
