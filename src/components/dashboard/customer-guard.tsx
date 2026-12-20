@@ -3,7 +3,6 @@
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
-import { getRoleRedirectPath } from "@/lib/auth-roles";
 
 interface CustomerGuardProps {
   children: ReactNode;
@@ -11,8 +10,8 @@ interface CustomerGuardProps {
 
 /**
  * Protects customer-only routes.
- * Unauthenticated visitors are redirected to /login.
- * Operators and admins are redirected to their respective dashboards.
+ * Unauthenticated visitors are redirected to /unauthorized.
+ * Operators and admins are redirected to /forbidden.
  */
 export function CustomerGuard({ children }: CustomerGuardProps) {
   const router = useRouter();
@@ -25,12 +24,12 @@ export function CustomerGuard({ children }: CustomerGuardProps) {
     if (isPending) return;
 
     if (!user) {
-      router.replace("/login");
+      router.replace("/unauthorized");
       return;
     }
 
     if (user.role !== "customer") {
-      router.replace(getRoleRedirectPath(user.role));
+      router.replace("/forbidden");
     }
   }, [isPending, user, router]);
 

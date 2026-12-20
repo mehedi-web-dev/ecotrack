@@ -3,7 +3,6 @@
 import { useEffect, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
-import { getRoleRedirectPath } from "@/lib/auth-roles";
 
 interface OperatorGuardProps {
   children: ReactNode;
@@ -11,8 +10,8 @@ interface OperatorGuardProps {
 
 /**
  * Protects operator-only routes.
- * Unauthenticated visitors are redirected to /login.
- * Customers and admins are redirected to their respective dashboards.
+ * Unauthenticated visitors are redirected to /unauthorized.
+ * Customers and admins are redirected to /forbidden.
  */
 export function OperatorGuard({ children }: OperatorGuardProps) {
   const router = useRouter();
@@ -25,12 +24,12 @@ export function OperatorGuard({ children }: OperatorGuardProps) {
     if (isPending) return;
 
     if (!user) {
-      router.replace("/login");
+      router.replace("/unauthorized");
       return;
     }
 
     if (user.role !== "operator") {
-      router.replace(getRoleRedirectPath(user.role));
+      router.replace("/forbidden");
     }
   }, [isPending, user, router]);
 
