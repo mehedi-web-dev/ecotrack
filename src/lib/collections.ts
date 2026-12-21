@@ -16,6 +16,13 @@ export type PaymentStatus = (typeof PAYMENT_STATUS_LIST)[number];
 export const RECYCLING_STATUS_LIST = ["PENDING", "PROCESSED"] as const;
 export type RecyclingStatus = (typeof RECYCLING_STATUS_LIST)[number];
 
+export const RECYCLING_ELIGIBLE_STATUSES = new Set<string>([
+  "COLLECTED",
+  "COMPLETED",
+]);
+
+export const RECYCLING_WEIGHT_TOLERANCE = 0.01;
+
 export const CANCELLABLE_COLLECTION_STATUSES = new Set<string>([
   "REQUESTED",
   "APPROVED",
@@ -64,10 +71,41 @@ export interface CollectionItem {
   actualWeightKg?: number;
   actualAmount?: number;
   finalAmount?: number;
+  recyclableWeightKg?: number;
+  nonRecyclableWeightKg?: number;
   processingStatus?: RecyclingStatus | string;
   processingNotes?: string;
   processedAt?: string | null;
   processedBy?: string | null;
+}
+
+export interface RecyclingSummary {
+  recyclingStatus: RecyclingStatus | string;
+  totalItemsCount: number;
+  processedItemsCount: number;
+  totalCollectedWeightKg: number;
+  totalRecyclableWeightKg: number;
+  totalNonRecyclableWeightKg: number;
+  recyclableRatePercent: number;
+}
+
+export interface CustomerRecyclingItem {
+  categoryId: string;
+  categoryName: string;
+  actualWeightKg: number;
+  recyclableWeightKg: number;
+  nonRecyclableWeightKg: number;
+  processingStatus: RecyclingStatus | string;
+  processingNotes?: string;
+  processedAt?: string | null;
+}
+
+export interface CustomerRecyclingResponse {
+  requestId: string;
+  requestNumber: string;
+  status: CollectionStatus | string;
+  recyclingSummary: RecyclingSummary;
+  items: CustomerRecyclingItem[];
 }
 
 export interface OperatorCollectionCustomer {
@@ -169,8 +207,10 @@ export interface CollectionRecord {
   instructions?: string;
   collectionNotes?: string;
   proofUrl?: string;
-  recyclingSummary?: string;
+  recyclingSummary?: RecyclingSummary | string;
   recyclingStatus?: RecyclingStatus | string;
+  totalRecyclableWeightKg?: number;
+  totalNonRecyclableWeightKg?: number;
   collectedAt?: string;
   customer?: OperatorCollectionCustomer | null;
   assignedOperator?: OperatorCollectionCustomer | null;
@@ -229,6 +269,85 @@ export function getPaymentBadgeClasses(paymentStatus: string): string {
   return paymentStatus === "PAID"
     ? "bg-emerald-100 text-emerald-800"
     : "bg-zinc-100 text-zinc-700";
+}
+
+export function getRecyclingBadgeClasses(status?: string): string {
+  return status === "PROCESSED"
+    ? "bg-emerald-100 text-emerald-800"
+    : "bg-amber-100 text-amber-800";
+}
+
+export interface WeightBreakdownValidation {
+  valid: boolean;
+  recyclableWeightKg?: number;
+  nonRecyclableWeightKg?: number;
+  enteredTotal: number;
+  remainingKg: number;
+  error?: string;
+}
+
+export function validateRecyclingWeightBreakdown(
+  actualWeightKg: number,
+  recyclableRaw: string,
+  nonRecyclableRaw: string
+): WeightBreakdownValidation {
+  const recTrim = recyclableRaw.trim();
+  const nonRecTrim = nonRecyclableRaw.trim();
+
+  const recParsed = recTrim === "" ? Number.NaN : Number(recTrim);
+  const nonRecParsed = nonRecTrim === "" ? Number.NaN : Number(nonRecTrim);
+
+  const safeRec = Number.isFinite(recParsed) ? recParsed : 0;
+  const safeNonRec = Number.isFinite(nonRecParsed) ? nonRecParsed : 0;
+  const enteredTotal = Number((safeRec + safeNonRec).toFixed(2));
+  const remainingKg = Number((actualWeightKg - (safeRec + safeNonRec)).toFixed(2));
+
+  if (recTrim === "" || nonRecTrim === "") {
+    return {
+      valid: false,
+      enteredTotal,
+      remainingKg,
+      error: "Enter both recyclable and non-recyclable weights.",
+    };
+  }
+
+  if (!Number.isFinite(recParsed) || !Number.isFinite(nonRecParsed)) {
+    return {
+      valid: false,
+      enteredTotal,
+      remainingKg,
+      error: "Recyclable and non-recyclable weights must be valid numbers.",
+    };
+  }
+
+  if (recParsed < 0 || nonRecParsed < 0) {
+    return {
+      valid: false,
+      enteredTotal,
+      remainingKg,
+      error: "Weights must be non-negative (0 or greater).",
+    };
+  }
+
+  if (
+    Math.abs(recParsed + nonRecParsed - actualWeightKg) >
+    RECYCLING_WEIGHT_TOLERANCE
+  ) {
+    return {
+      valid: false,
+      enteredTotal,
+      remainingKg,
+      error: `Recyclable + non-recyclable (${enteredTotal.toFixed(2)} kg) must equal actual collected weight (${actualWeightKg.toFixed(2)} kg).`,
+    };
+  }
+
+  return {
+    valid: true,
+    recyclableWeightKg: Number(recParsed.toFixed(2)),
+    nonRecyclableWeightKg: Number(nonRecParsed.toFixed(2)),
+    enteredTotal,
+    remainingKg,
+  };
 }
 
 export function formatDate(value?: string): string {

@@ -3,11 +3,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { RecyclingSummaryCards } from "@/components/recycling/recycling-summary-cards";
 import { apiFetch } from "@/lib/auth";
 import {
   RECYCLING_STATUS_LIST,
   formatDate,
+  getRecyclingBadgeClasses,
   readApiError,
+  validateRecyclingWeightBreakdown,
   type CollectionRecord,
   type PaginationMeta,
   type RecyclingStatus,
@@ -15,12 +18,6 @@ import {
 import { useAdminOperators } from "@/lib/use-admin-operators";
 
 const PAGE_LIMIT = 10;
-
-function getRecyclingBadgeClasses(status?: string): string {
-  return status === "PROCESSED"
-    ? "bg-emerald-100 text-emerald-800"
-    : "bg-amber-100 text-amber-800";
-}
 
 export default function AdminRecyclingPage() {
   const [records, setRecords] = useState<CollectionRecord[]>([]);
@@ -55,6 +52,15 @@ export default function AdminRecyclingPage() {
   const [draftNotesByKey, setDraftNotesByKey] = useState<
     Record<string, string>
   >({});
+  const [draftRecyclableByKey, setDraftRecyclableByKey] = useState<
+    Record<string, string>
+  >({});
+  const [draftNonRecyclableByKey, setDraftNonRecyclableByKey] = useState<
+    Record<string, string>
+  >({});
+  const [itemErrorByKey, setItemErrorByKey] = useState<Record<string, string>>(
+    {}
+  );
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
@@ -150,13 +156,53 @@ export default function AdminRecyclingPage() {
     requestId: string,
     categoryId: string,
     categoryName: string,
-    currentStatus: RecyclingStatus
+    currentStatus: RecyclingStatus,
+    actualWeightKg: number,
+    defaultRecyclable?: number,
+    defaultNonRecyclable?: number
   ) {
     const key = `${requestId}:${categoryId}`;
     if (busyKey) return;
 
     const targetStatus = draftStatusByKey[key] ?? currentStatus;
     const note = (draftNotesByKey[key] ?? "").trim();
+    const recRaw =
+      draftRecyclableByKey[key] ?? String(defaultRecyclable ?? 0);
+    const nonRecRaw =
+      draftNonRecyclableByKey[key] ?? String(defaultNonRecyclable ?? 0);
+
+    const isBothZeroOrEmpty =
+      (recRaw.trim() === "" || Number(recRaw) === 0) &&
+      (nonRecRaw.trim() === "" || Number(nonRecRaw) === 0);
+
+    let weightFields:
+      | { recyclableWeightKg: number; nonRecyclableWeightKg: number }
+      | undefined;
+
+    if (targetStatus === "PROCESSED" || !isBothZeroOrEmpty) {
+      const validation = validateRecyclingWeightBreakdown(
+        actualWeightKg,
+        recRaw,
+        nonRecRaw
+      );
+      if (!validation.valid) {
+        setItemErrorByKey((prev) => ({
+          ...prev,
+          [key]: validation.error || "Invalid recycling weight breakdown.",
+        }));
+        return;
+      }
+      weightFields = {
+        recyclableWeightKg: validation.recyclableWeightKg!,
+        nonRecyclableWeightKg: validation.nonRecyclableWeightKg!,
+      };
+    }
+
+    setItemErrorByKey((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
     setBusyKey(key);
     setBanner(null);
@@ -170,6 +216,7 @@ export default function AdminRecyclingPage() {
             {
               categoryId,
               processingStatus: targetStatus,
+              ...(weightFields ?? {}),
               ...(note ? { processingNotes: note } : {}),
             },
           ],
@@ -437,6 +484,14 @@ export default function AdminRecyclingPage() {
                   </div>
 
                   <div className="mt-4 space-y-3">
+                    {record.recyclingSummary &&
+                    typeof record.recyclingSummary === "object" ? (
+                      <RecyclingSummaryCards
+                        summary={record.recyclingSummary}
+                        compact
+                      />
+                    ) : null}
+
                     {record.items.map((item) => {
                       const catId = String(item.categoryId);
                       const key = `${record._id}:${catId}`;
@@ -449,11 +504,23 @@ export default function AdminRecyclingPage() {
                       const isBusy = busyKey === key;
                       const weight =
                         item.actualWeightKg ?? item.estimatedWeightKg;
+                      const recInput =
+                        draftRecyclableByKey[key] ??
+                        String(item.recyclableWeightKg ?? 0);
+                      const nonRecInput =
+                        draftNonRecyclableByKey[key] ??
+                        String(item.nonRecyclableWeightKg ?? 0);
+                      const breakdown = validateRecyclingWeightBreakdown(
+                        weight,
+                        recInput,
+                        nonRecInput
+                      );
+                      const itemError = itemErrorByKey[key];
 
                       return (
                         <div
                           key={catId}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/20 p-4 lg:flex-row lg:items-center"
+                          className="space-y-3 rounded-xl border border-emerald-100 bg-emerald-50/20 p-4"
                         >
                           <div className="min-w-0 space-y-1">
                             <div className="flex flex-wrap items-center gap-2">
@@ -469,7 +536,19 @@ export default function AdminRecyclingPage() {
                               </span>
                             </div>
                             <p className="font-mono text-xs text-zinc-600">
-                              Actual Weight: {weight.toFixed(2)} kg
+                              Collected:{" "}
+                              <strong className="text-zinc-900">
+                                {weight.toFixed(2)} kg
+                              </strong>{" "}
+                              • Recyclable:{" "}
+                              <strong className="text-emerald-700">
+                                {(item.recyclableWeightKg ?? 0).toFixed(2)} kg
+                              </strong>{" "}
+                              • Non-Recyclable:{" "}
+                              <strong className="text-zinc-900">
+                                {(item.nonRecyclableWeightKg ?? 0).toFixed(2)}{" "}
+                                kg
+                              </strong>
                             </p>
                             {item.processedAt || item.processedBy ? (
                               <p className="text-[11px] text-zinc-500">
@@ -491,58 +570,171 @@ export default function AdminRecyclingPage() {
                             ) : null}
                           </div>
 
-                          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                            <select
-                              aria-label={`Processing status for ${item.categoryName}`}
-                              value={selectedStatus}
-                              onChange={(e) =>
-                                setDraftStatusByKey((prev) => ({
-                                  ...prev,
-                                  [key]: e.target.value as RecyclingStatus,
-                                }))
-                              }
-                              className="h-9 rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium outline-none focus:border-emerald-600"
-                            >
-                              {RECYCLING_STATUS_LIST.map((st) => (
-                                <option key={st} value={st}>
-                                  {st}
-                                </option>
-                              ))}
-                            </select>
+                          <div className="grid gap-2.5 border-t border-emerald-100/80 pt-3 sm:grid-cols-2 lg:grid-cols-5">
+                            <div>
+                              <label
+                                htmlFor={`adm-status-${key}`}
+                                className="mb-1 block text-[11px] font-medium text-zinc-600"
+                              >
+                                Processing Status
+                              </label>
+                              <select
+                                id={`adm-status-${key}`}
+                                value={selectedStatus}
+                                onChange={(e) => {
+                                  setDraftStatusByKey((prev) => ({
+                                    ...prev,
+                                    [key]: e.target.value as RecyclingStatus,
+                                  }));
+                                  setItemErrorByKey((prev) => {
+                                    if (!prev[key]) return prev;
+                                    const next = { ...prev };
+                                    delete next[key];
+                                    return next;
+                                  });
+                                }}
+                                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs font-medium outline-none focus:border-emerald-600"
+                              >
+                                {RECYCLING_STATUS_LIST.map((st) => (
+                                  <option key={st} value={st}>
+                                    {st}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
 
-                            <input
-                              type="text"
-                              aria-label={`Processing notes for ${item.categoryName}`}
-                              value={
-                                draftNotesByKey[key] ??
-                                item.processingNotes ??
-                                ""
-                              }
-                              onChange={(e) =>
-                                setDraftNotesByKey((prev) => ({
-                                  ...prev,
-                                  [key]: e.target.value,
-                                }))
-                              }
-                              placeholder="Optional notes"
-                              className="h-9 rounded-xl border border-zinc-200 bg-white px-3 text-xs outline-none focus:border-emerald-600 sm:w-44"
-                            />
+                            <div>
+                              <label
+                                htmlFor={`adm-rec-${key}`}
+                                className="mb-1 block text-[11px] font-medium text-zinc-600"
+                              >
+                                Recyclable (kg)
+                              </label>
+                              <input
+                                id={`adm-rec-${key}`}
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={recInput}
+                                onChange={(e) => {
+                                  setDraftRecyclableByKey((prev) => ({
+                                    ...prev,
+                                    [key]: e.target.value,
+                                  }));
+                                  setItemErrorByKey((prev) => {
+                                    if (!prev[key]) return prev;
+                                    const next = { ...prev };
+                                    delete next[key];
+                                    return next;
+                                  });
+                                }}
+                                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 font-mono text-xs outline-none focus:border-emerald-600"
+                              />
+                            </div>
 
-                            <button
-                              type="button"
-                              disabled={isBusy}
-                              onClick={() =>
-                                handleUpdateItemStatus(
-                                  record._id,
-                                  catId,
-                                  item.categoryName,
-                                  currentStatus
-                                )
-                              }
-                              className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
-                            >
-                              {isBusy ? "Saving..." : "Update"}
-                            </button>
+                            <div>
+                              <label
+                                htmlFor={`adm-nonrec-${key}`}
+                                className="mb-1 block text-[11px] font-medium text-zinc-600"
+                              >
+                                Non-Recyclable (kg)
+                              </label>
+                              <input
+                                id={`adm-nonrec-${key}`}
+                                type="number"
+                                min="0"
+                                step="0.01"
+                                value={nonRecInput}
+                                onChange={(e) => {
+                                  setDraftNonRecyclableByKey((prev) => ({
+                                    ...prev,
+                                    [key]: e.target.value,
+                                  }));
+                                  setItemErrorByKey((prev) => {
+                                    if (!prev[key]) return prev;
+                                    const next = { ...prev };
+                                    delete next[key];
+                                    return next;
+                                  });
+                                }}
+                                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 font-mono text-xs outline-none focus:border-emerald-600"
+                              />
+                            </div>
+
+                            <div>
+                              <label
+                                htmlFor={`adm-notes-${key}`}
+                                className="mb-1 block text-[11px] font-medium text-zinc-600"
+                              >
+                                Processing Notes
+                              </label>
+                              <input
+                                id={`adm-notes-${key}`}
+                                type="text"
+                                value={
+                                  draftNotesByKey[key] ??
+                                  item.processingNotes ??
+                                  ""
+                                }
+                                onChange={(e) =>
+                                  setDraftNotesByKey((prev) => ({
+                                    ...prev,
+                                    [key]: e.target.value,
+                                  }))
+                                }
+                                placeholder="Optional notes"
+                                className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs outline-none focus:border-emerald-600"
+                              />
+                            </div>
+
+                            <div className="flex items-end">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() =>
+                                  handleUpdateItemStatus(
+                                    record._id,
+                                    catId,
+                                    item.categoryName,
+                                    currentStatus,
+                                    weight,
+                                    item.recyclableWeightKg,
+                                    item.nonRecyclableWeightKg
+                                  )
+                                }
+                                className="inline-flex h-9 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
+                              >
+                                {isBusy ? "Saving..." : "Update"}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div className="flex flex-wrap items-center gap-3 font-mono">
+                              <span className="text-zinc-600">
+                                Entered Total:{" "}
+                                <strong className="text-zinc-900">
+                                  {breakdown.enteredTotal.toFixed(2)} kg
+                                </strong>
+                              </span>
+                              <span
+                                className={
+                                  breakdown.valid
+                                    ? "text-emerald-700"
+                                    : "text-amber-700"
+                                }
+                              >
+                                Remaining:{" "}
+                                <strong>
+                                  {breakdown.remainingKg.toFixed(2)} kg
+                                </strong>
+                              </span>
+                            </div>
+                            {itemError ? (
+                              <span className="font-medium text-red-600">
+                                {itemError}
+                              </span>
+                            ) : null}
                           </div>
                         </div>
                       );

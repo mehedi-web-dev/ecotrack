@@ -5,16 +5,20 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { CustomerGuard } from "@/components/dashboard/customer-guard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
+import { RecyclingSummaryCards } from "@/components/recycling/recycling-summary-cards";
 import { apiFetch } from "@/lib/auth";
 import {
   CANCELLABLE_COLLECTION_STATUSES,
+  RECYCLING_ELIGIBLE_STATUSES,
   TIMELINE_STEPS,
   formatDate,
   getPaymentBadgeClasses,
+  getRecyclingBadgeClasses,
   getStatusBadgeClasses,
   readApiError,
   type AssignedOperatorInfo,
   type CollectionRecord,
+  type CustomerRecyclingResponse,
 } from "@/lib/collections";
 
 function formatOperatorDisplay(
@@ -47,6 +51,14 @@ export default function CustomerRequestDetailsPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
 
+  const [recyclingData, setRecyclingData] =
+    useState<CustomerRecyclingResponse | null>(null);
+  const [recyclingState, setRecyclingState] = useState<
+    "idle" | "loading" | "ready" | "error"
+  >("idle");
+  const [recyclingError, setRecyclingError] = useState("");
+  const [recyclingReloadKey, setRecyclingReloadKey] = useState(0);
+
   const [showCancelConfirm, setShowCancelConfirm] = useState(false);
   const [cancelReason, setCancelReason] = useState("");
   const [isCancelling, setIsCancelling] = useState(false);
@@ -60,6 +72,12 @@ export default function CustomerRequestDetailsPage() {
     setLoadState("loading");
     setErrorMessage("");
     setReloadKey((prev) => prev + 1);
+  }, []);
+
+  const retryRecycling = useCallback(() => {
+    setRecyclingState("loading");
+    setRecyclingError("");
+    setRecyclingReloadKey((prev) => prev + 1);
   }, []);
 
   useEffect(() => {
@@ -108,6 +126,53 @@ export default function CustomerRequestDetailsPage() {
       active = false;
     };
   }, [requestId, reloadKey]);
+
+  const isRecyclingEligible = Boolean(
+    collection && RECYCLING_ELIGIBLE_STATUSES.has(collection.status)
+  );
+
+  useEffect(() => {
+    if (!requestId || !isRecyclingEligible) return;
+    let active = true;
+
+    async function fetchRecyclingSummary() {
+      try {
+        const response = await apiFetch(
+          `/api/collections/my/${requestId}/recycling`
+        );
+        if (!active) return;
+
+        if (!response.ok) {
+          throw new Error(
+            await readApiError(
+              response,
+              `Failed to load recycling summary (status ${response.status})`
+            )
+          );
+        }
+
+        const data = (await response.json()) as CustomerRecyclingResponse;
+        if (!active) return;
+
+        setRecyclingData(data);
+        setRecyclingState("ready");
+      } catch (err) {
+        if (!active) return;
+        setRecyclingError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load recycling summary."
+        );
+        setRecyclingState("error");
+      }
+    }
+
+    fetchRecyclingSummary();
+
+    return () => {
+      active = false;
+    };
+  }, [requestId, isRecyclingEligible, recyclingReloadKey]);
 
   async function handleConfirmCancel() {
     if (!requestId || isCancelling) return;
@@ -510,7 +575,7 @@ export default function CustomerRequestDetailsPage() {
 
                 {collection.instructions ||
                 collection.collectionNotes ||
-                collection.recyclingSummary ? (
+                typeof collection.recyclingSummary === "string" ? (
                   <div className="mt-5 space-y-3 border-t border-zinc-100 pt-4 text-sm">
                     {collection.instructions ? (
                       <div>
@@ -532,7 +597,8 @@ export default function CustomerRequestDetailsPage() {
                         </p>
                       </div>
                     ) : null}
-                    {collection.recyclingSummary ? (
+                    {typeof collection.recyclingSummary === "string" &&
+                    collection.recyclingSummary ? (
                       <div>
                         <p className="text-xs font-medium text-zinc-500">
                           Recycling Summary
@@ -546,6 +612,124 @@ export default function CustomerRequestDetailsPage() {
                 ) : null}
               </section>
             </div>
+
+            {/* Customer Recycling Weight Breakdown */}
+            {isRecyclingEligible ? (
+              <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-base font-semibold text-zinc-900">
+                      Recycling Weight Breakdown
+                    </h2>
+                    <p className="mt-0.5 text-xs text-zinc-500">
+                      Recyclable and non-recyclable breakdown for your collected waste items.
+                    </p>
+                  </div>
+                  {recyclingState === "ready" && recyclingData ? (
+                    <span
+                      className={`rounded-full px-3 py-0.5 text-xs font-semibold ${getRecyclingBadgeClasses(
+                        recyclingData.recyclingSummary.recyclingStatus
+                      )}`}
+                    >
+                      {recyclingData.recyclingSummary.recyclingStatus}
+                    </span>
+                  ) : null}
+                </div>
+
+                {recyclingState === "loading" || recyclingState === "idle" ? (
+                  <div className="mt-4 space-y-3">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                      {Array.from({ length: 4 }).map((_, idx) => (
+                        <div
+                          key={idx}
+                          className="h-20 animate-pulse rounded-xl bg-emerald-50/50"
+                        />
+                      ))}
+                    </div>
+                    <div className="h-28 animate-pulse rounded-xl bg-emerald-50/30" />
+                  </div>
+                ) : recyclingState === "error" ? (
+                  <div
+                    role="alert"
+                    className="mt-4 rounded-xl border border-amber-200 bg-amber-50/70 p-5 text-center"
+                  >
+                    <p className="text-sm font-medium text-zinc-900">
+                      Unable to load recycling summary
+                    </p>
+                    <p className="mt-1 text-xs text-zinc-600">
+                      {recyclingError}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={retryRecycling}
+                      className="mt-3 inline-flex h-9 items-center rounded-full bg-emerald-600 px-5 text-xs font-semibold text-white hover:bg-emerald-700"
+                    >
+                      Retry
+                    </button>
+                  </div>
+                ) : !recyclingData || recyclingData.items.length === 0 ? (
+                  <div className="mt-4 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/20 p-6 text-center text-sm text-zinc-600">
+                    No recycling breakdown items are available for this request yet.
+                  </div>
+                ) : (
+                  <div className="mt-4 space-y-4">
+                    <RecyclingSummaryCards
+                      summary={recyclingData.recyclingSummary}
+                    />
+
+                    <div className="overflow-x-auto rounded-xl border border-emerald-100">
+                      <table className="w-full min-w-[600px] text-left text-sm">
+                        <thead className="bg-emerald-50/60 text-xs font-semibold uppercase tracking-wider text-zinc-600">
+                          <tr>
+                            <th className="px-4 py-3">Category</th>
+                            <th className="px-4 py-3">Collected</th>
+                            <th className="px-4 py-3">Recyclable</th>
+                            <th className="px-4 py-3">Non-Recyclable</th>
+                            <th className="px-4 py-3">Status</th>
+                            <th className="px-4 py-3">Notes</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-zinc-100">
+                          {recyclingData.items.map((item) => (
+                            <tr key={String(item.categoryId)}>
+                              <td className="px-4 py-3 font-medium text-zinc-900">
+                                {item.categoryName}
+                              </td>
+                              <td className="px-4 py-3 font-mono text-zinc-700">
+                                {item.actualWeightKg.toFixed(2)} kg
+                              </td>
+                              <td className="px-4 py-3 font-mono font-semibold text-emerald-700">
+                                {item.recyclableWeightKg.toFixed(2)} kg
+                              </td>
+                              <td className="px-4 py-3 font-mono text-zinc-700">
+                                {item.nonRecyclableWeightKg.toFixed(2)} kg
+                              </td>
+                              <td className="px-4 py-3">
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getRecyclingBadgeClasses(
+                                    item.processingStatus
+                                  )}`}
+                                >
+                                  {item.processingStatus}
+                                </span>
+                                {item.processedAt ? (
+                                  <p className="mt-1 text-[11px] text-zinc-500">
+                                    {formatDate(item.processedAt)}
+                                  </p>
+                                ) : null}
+                              </td>
+                              <td className="px-4 py-3 text-xs text-zinc-600">
+                                {item.processingNotes || "—"}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                )}
+              </section>
+            ) : null}
           </div>
         )}
 

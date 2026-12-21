@@ -3,22 +3,19 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { OperatorGuard } from "@/components/operator/operator-guard";
 import { OperatorShell } from "@/components/operator/operator-shell";
+import { RecyclingSummaryCards } from "@/components/recycling/recycling-summary-cards";
 import { apiFetch } from "@/lib/auth";
 import {
   RECYCLING_STATUS_LIST,
   formatDate,
+  getRecyclingBadgeClasses,
   readApiError,
+  validateRecyclingWeightBreakdown,
   type CollectionRecord,
   type PaginationMeta,
 } from "@/lib/collections";
 
 const PAGE_LIMIT = 10;
-
-function getRecyclingBadgeClasses(status?: string): string {
-  return status === "PROCESSED"
-    ? "bg-emerald-100 text-emerald-800"
-    : "bg-amber-100 text-amber-800";
-}
 
 export default function OperatorRecyclingPage() {
   const [records, setRecords] = useState<CollectionRecord[]>([]);
@@ -41,6 +38,9 @@ export default function OperatorRecyclingPage() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [notesByKey, setNotesByKey] = useState<Record<string, string>>({});
+  const [recyclableByKey, setRecyclableByKey] = useState<Record<string, string>>({});
+  const [nonRecyclableByKey, setNonRecyclableByKey] = useState<Record<string, string>>({});
+  const [itemErrorByKey, setItemErrorByKey] = useState<Record<string, string>>({});
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [banner, setBanner] = useState<{
     type: "success" | "error";
@@ -133,10 +133,44 @@ export default function OperatorRecyclingPage() {
   async function handleMarkProcessed(
     requestId: string,
     categoryId: string,
-    categoryName: string
+    categoryName: string,
+    actualWeightKg: number,
+    defaultRecyclable?: number,
+    defaultNonRecyclable?: number
   ) {
     const key = `${requestId}:${categoryId}`;
     if (busyKey) return;
+
+    const recRaw =
+      recyclableByKey[key] ??
+      (defaultRecyclable !== undefined && defaultRecyclable > 0
+        ? String(defaultRecyclable)
+        : "");
+    const nonRecRaw =
+      nonRecyclableByKey[key] ??
+      (defaultNonRecyclable !== undefined && defaultNonRecyclable > 0
+        ? String(defaultNonRecyclable)
+        : "");
+
+    const validation = validateRecyclingWeightBreakdown(
+      actualWeightKg,
+      recRaw,
+      nonRecRaw
+    );
+
+    if (!validation.valid) {
+      setItemErrorByKey((prev) => ({
+        ...prev,
+        [key]: validation.error || "Invalid recycling weight breakdown.",
+      }));
+      return;
+    }
+
+    setItemErrorByKey((prev) => {
+      const next = { ...prev };
+      delete next[key];
+      return next;
+    });
 
     setBusyKey(key);
     setBanner(null);
@@ -152,6 +186,8 @@ export default function OperatorRecyclingPage() {
             {
               categoryId,
               processingStatus: "PROCESSED",
+              recyclableWeightKg: validation.recyclableWeightKg,
+              nonRecyclableWeightKg: validation.nonRecyclableWeightKg,
               ...(note ? { processingNotes: note } : {}),
             },
           ],
@@ -171,7 +207,7 @@ export default function OperatorRecyclingPage() {
 
       setBanner({
         type: "success",
-        message: `"${categoryName}" marked as PROCESSED.`,
+        message: `"${categoryName}" marked as PROCESSED (${validation.recyclableWeightKg?.toFixed(2)} kg recyclable, ${validation.nonRecyclableWeightKg?.toFixed(2)} kg non-recyclable).`,
       });
       refreshRecords();
     } catch {
@@ -365,6 +401,14 @@ export default function OperatorRecyclingPage() {
                   </div>
 
                   <div className="mt-4 space-y-3">
+                    {record.recyclingSummary &&
+                    typeof record.recyclingSummary === "object" ? (
+                      <RecyclingSummaryCards
+                        summary={record.recyclingSummary}
+                        compact
+                      />
+                    ) : null}
+
                     {record.items.map((item) => {
                       const catId = String(item.categoryId);
                       const key = `${record._id}:${catId}`;
@@ -373,75 +417,224 @@ export default function OperatorRecyclingPage() {
                       const isBusy = busyKey === key;
                       const weight =
                         item.actualWeightKg ?? item.estimatedWeightKg;
+                      const recInput =
+                        recyclableByKey[key] ??
+                        (item.recyclableWeightKg !== undefined &&
+                        item.recyclableWeightKg > 0
+                          ? String(item.recyclableWeightKg)
+                          : "");
+                      const nonRecInput =
+                        nonRecyclableByKey[key] ??
+                        (item.nonRecyclableWeightKg !== undefined &&
+                        item.nonRecyclableWeightKg > 0
+                          ? String(item.nonRecyclableWeightKg)
+                          : "");
+                      const breakdown = validateRecyclingWeightBreakdown(
+                        weight,
+                        recInput,
+                        nonRecInput
+                      );
+                      const itemError = itemErrorByKey[key];
 
                       return (
                         <div
                           key={catId}
-                          className="flex flex-col justify-between gap-3 rounded-xl border border-emerald-100 bg-emerald-50/20 p-4 sm:flex-row sm:items-center"
+                          className="space-y-3 rounded-xl border border-emerald-100 bg-emerald-50/20 p-4"
                         >
-                          <div className="min-w-0 space-y-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <p className="text-sm font-semibold text-zinc-900">
-                                {item.categoryName}
+                          <div className="flex flex-wrap items-start justify-between gap-3">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="text-sm font-semibold text-zinc-900">
+                                  {item.categoryName}
+                                </p>
+                                <span
+                                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getRecyclingBadgeClasses(
+                                    itemStatus
+                                  )}`}
+                                >
+                                  {itemStatus}
+                                </span>
+                              </div>
+                              <p className="font-mono text-xs text-zinc-600">
+                                Actual Collected Weight:{" "}
+                                <strong className="text-zinc-900">
+                                  {weight.toFixed(2)} kg
+                                </strong>
                               </p>
-                              <span
-                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getRecyclingBadgeClasses(
-                                  itemStatus
-                                )}`}
-                              >
-                                {itemStatus}
-                              </span>
+                              {isProcessed ? (
+                                <p className="font-mono text-xs text-zinc-700">
+                                  Recyclable:{" "}
+                                  <strong className="text-emerald-700">
+                                    {(item.recyclableWeightKg ?? 0).toFixed(2)} kg
+                                  </strong>{" "}
+                                  • Non-Recyclable:{" "}
+                                  <strong className="text-zinc-900">
+                                    {(item.nonRecyclableWeightKg ?? 0).toFixed(
+                                      2
+                                    )}{" "}
+                                    kg
+                                  </strong>
+                                </p>
+                              ) : null}
+                              {item.processingNotes ? (
+                                <p className="text-xs text-zinc-600">
+                                  Note: {item.processingNotes}
+                                </p>
+                              ) : null}
+                              {isProcessed && item.processedAt ? (
+                                <p className="text-[11px] text-emerald-700">
+                                  Processed on {formatDate(item.processedAt)}
+                                </p>
+                              ) : null}
                             </div>
-                            <p className="font-mono text-xs text-zinc-600">
-                              Actual Weight: {weight.toFixed(2)} kg
-                            </p>
-                            {item.processingNotes ? (
-                              <p className="text-xs text-zinc-600">
-                                Note: {item.processingNotes}
-                              </p>
-                            ) : null}
-                            {isProcessed && item.processedAt ? (
-                              <p className="text-[11px] text-emerald-700">
-                                Processed on {formatDate(item.processedAt)}
-                              </p>
+
+                            {isProcessed ? (
+                              <span className="inline-flex h-9 shrink-0 items-center rounded-full bg-emerald-100 px-4 text-xs font-semibold text-emerald-800">
+                                Processed (Locked)
+                              </span>
                             ) : null}
                           </div>
 
-                          {isProcessed ? (
-                            <span className="inline-flex h-9 shrink-0 items-center rounded-full bg-emerald-100 px-4 text-xs font-semibold text-emerald-800">
-                              Processed (Locked)
-                            </span>
-                          ) : (
-                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                              <input
-                                type="text"
-                                aria-label={`Processing notes for ${item.categoryName}`}
-                                value={notesByKey[key] ?? ""}
-                                onChange={(e) =>
-                                  setNotesByKey((prev) => ({
-                                    ...prev,
-                                    [key]: e.target.value,
-                                  }))
-                                }
-                                placeholder="Optional processing notes"
-                                className="h-9 rounded-xl border border-zinc-200 bg-white px-3 text-xs outline-none focus:border-emerald-600 sm:w-52"
-                              />
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() =>
-                                  handleMarkProcessed(
-                                    record._id,
-                                    catId,
-                                    item.categoryName
-                                  )
-                                }
-                                className="inline-flex h-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
-                              >
-                                {isBusy ? "Saving..." : "Mark Processed"}
-                              </button>
+                          {!isProcessed ? (
+                            <div className="space-y-2.5 border-t border-emerald-100/80 pt-3">
+                              <div className="grid gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+                                <div>
+                                  <label
+                                    htmlFor={`op-rec-${key}`}
+                                    className="mb-1 block text-[11px] font-medium text-zinc-600"
+                                  >
+                                    Recyclable Weight (kg)
+                                  </label>
+                                  <input
+                                    id={`op-rec-${key}`}
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={recInput}
+                                    onChange={(e) => {
+                                      setRecyclableByKey((prev) => ({
+                                        ...prev,
+                                        [key]: e.target.value,
+                                      }));
+                                      setItemErrorByKey((prev) => {
+                                        if (!prev[key]) return prev;
+                                        const next = { ...prev };
+                                        delete next[key];
+                                        return next;
+                                      });
+                                    }}
+                                    placeholder="0.00"
+                                    className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 font-mono text-xs outline-none focus:border-emerald-600"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label
+                                    htmlFor={`op-nonrec-${key}`}
+                                    className="mb-1 block text-[11px] font-medium text-zinc-600"
+                                  >
+                                    Non-Recyclable Weight (kg)
+                                  </label>
+                                  <input
+                                    id={`op-nonrec-${key}`}
+                                    type="number"
+                                    min="0"
+                                    step="0.01"
+                                    value={nonRecInput}
+                                    onChange={(e) => {
+                                      setNonRecyclableByKey((prev) => ({
+                                        ...prev,
+                                        [key]: e.target.value,
+                                      }));
+                                      setItemErrorByKey((prev) => {
+                                        if (!prev[key]) return prev;
+                                        const next = { ...prev };
+                                        delete next[key];
+                                        return next;
+                                      });
+                                    }}
+                                    placeholder="0.00"
+                                    className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 font-mono text-xs outline-none focus:border-emerald-600"
+                                  />
+                                </div>
+
+                                <div>
+                                  <label
+                                    htmlFor={`op-notes-${key}`}
+                                    className="mb-1 block text-[11px] font-medium text-zinc-600"
+                                  >
+                                    Processing Notes (Optional)
+                                  </label>
+                                  <input
+                                    id={`op-notes-${key}`}
+                                    type="text"
+                                    value={notesByKey[key] ?? ""}
+                                    onChange={(e) =>
+                                      setNotesByKey((prev) => ({
+                                        ...prev,
+                                        [key]: e.target.value,
+                                      }))
+                                    }
+                                    placeholder="Optional notes"
+                                    className="h-9 w-full rounded-xl border border-zinc-200 bg-white px-3 text-xs outline-none focus:border-emerald-600"
+                                  />
+                                </div>
+
+                                <div className="flex items-end">
+                                  <button
+                                    type="button"
+                                    disabled={isBusy || !breakdown.valid}
+                                    onClick={() =>
+                                      handleMarkProcessed(
+                                        record._id,
+                                        catId,
+                                        item.categoryName,
+                                        weight,
+                                        item.recyclableWeightKg,
+                                        item.nonRecyclableWeightKg
+                                      )
+                                    }
+                                    className="inline-flex h-9 w-full items-center justify-center rounded-full bg-emerald-600 px-4 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                                  >
+                                    {isBusy ? "Saving..." : "Mark Processed"}
+                                  </button>
+                                </div>
+                              </div>
+
+                              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                                <div className="flex flex-wrap items-center gap-3 font-mono">
+                                  <span className="text-zinc-600">
+                                    Entered Total:{" "}
+                                    <strong className="text-zinc-900">
+                                      {breakdown.enteredTotal.toFixed(2)} kg
+                                    </strong>
+                                  </span>
+                                  <span
+                                    className={
+                                      breakdown.valid
+                                        ? "text-emerald-700"
+                                        : "text-amber-700"
+                                    }
+                                  >
+                                    Remaining:{" "}
+                                    <strong>
+                                      {breakdown.remainingKg.toFixed(2)} kg
+                                    </strong>
+                                  </span>
+                                </div>
+                                {itemError ? (
+                                  <span className="font-medium text-red-600">
+                                    {itemError}
+                                  </span>
+                                ) : !breakdown.valid &&
+                                  (recInput !== "" || nonRecInput !== "") ? (
+                                  <span className="text-amber-700">
+                                    {breakdown.error}
+                                  </span>
+                                ) : null}
+                              </div>
                             </div>
-                          )}
+                          ) : null}
                         </div>
                       );
                     })}
