@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useSession } from "@/lib/auth-client";
 import { signOutAndClear } from "@/lib/auth";
 import { RecyclingChatbot } from "@/components/chatbot/recycling-chatbot";
+import { NotificationBell } from "@/components/notifications/notification-bell";
 
 interface AdminShellProps {
   title: string;
@@ -21,6 +22,7 @@ const ADMIN_LINKS = [
   { label: "Services", href: "/admin/services" },
   { label: "Categories", href: "/admin/categories" },
   { label: "Service Areas", href: "/admin/areas" },
+  { label: "Notifications", href: "/notifications" },
 ] as const;
 
 export function AdminShell({ title, subtitle, children }: AdminShellProps) {
@@ -272,9 +274,12 @@ export function AdminShell({ title, subtitle, children }: AdminShellProps) {
                 <p className="mt-1 text-sm text-zinc-600">{subtitle}</p>
               </div>
 
-              <span className="inline-flex w-fit items-center rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold capitalize text-emerald-700 ring-1 ring-emerald-200">
-                {user?.role || "admin"} console
-              </span>
+              <div className="flex items-center gap-3">
+                <NotificationBell />
+                <span className="inline-flex w-fit items-center rounded-full bg-emerald-50 px-3.5 py-1 text-xs font-semibold capitalize text-emerald-700 ring-1 ring-emerald-200">
+                  {user?.role || "admin"} console
+                </span>
+              </div>
             </div>
 
             {children}
