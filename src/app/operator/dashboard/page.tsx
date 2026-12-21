@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { CategoryWeightChart } from "@/components/analytics/category-weight-chart";
+import { MonthlyTrendsChart } from "@/components/analytics/monthly-trends-chart";
 import { OperatorGuard } from "@/components/operator/operator-guard";
 import { OperatorShell } from "@/components/operator/operator-shell";
 import { apiFetch } from "@/lib/auth";
@@ -76,34 +78,36 @@ export default function OperatorDashboardPage() {
   const summaryCards = stats
     ? [
         {
-          label: "Total Assigned Requests",
+          label: "Assigned Requests",
           value: String(stats.totalRequests),
-          helper: "All pickups assigned to you",
+          helper: `${stats.pendingPickups} pending • ${stats.completedRequests} completed`,
         },
         {
-          label: "Pending Pickups",
-          value: String(stats.pendingPickups),
-          helper: "Approved, assigned, or scheduled",
-        },
-        {
-          label: "Scheduled Pickups",
-          value: String(stats.statusBreakdown.SCHEDULED ?? 0),
+          label: "Scheduled Requests",
+          value: String(
+            stats.scheduledRequests ?? stats.statusBreakdown.SCHEDULED ?? 0
+          ),
           helper: "Confirmed pickup dates",
         },
         {
-          label: "Collected Requests",
-          value: String(stats.collectedRequests),
-          helper: "Picked up & weighed",
+          label: "Collected Weight",
+          value: `${(stats.totalCollectedWeightKg ?? 0).toFixed(2)} kg`,
+          helper: `Estimated: ${stats.totalEstimatedWeightKg.toFixed(2)} kg`,
         },
         {
-          label: "Completed Requests",
-          value: String(stats.completedRequests),
-          helper: "Finished & verified",
+          label: "Recyclable Weight",
+          value: `${(stats.totalRecyclableWeightKg ?? 0).toFixed(2)} kg`,
+          helper: "Processed recyclable waste",
         },
         {
-          label: "Total Estimated Weight",
-          value: `${stats.totalEstimatedWeightKg.toFixed(2)} kg`,
-          helper: "Active assigned requests",
+          label: "Non-Recyclable Weight",
+          value: `${(stats.totalNonRecyclableWeightKg ?? 0).toFixed(2)} kg`,
+          helper: "Residual non-recyclable waste",
+        },
+        {
+          label: "Collected & Completed",
+          value: `${stats.collectedRequests} / ${stats.completedRequests}`,
+          helper: "Collected vs. completed pickups",
         },
       ]
     : [];
@@ -167,6 +171,23 @@ export default function OperatorDashboardPage() {
                 ))}
               </div>
             </section>
+
+            {/* Monthly Trends & Category Collected Weight */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <MonthlyTrendsChart
+                trends={stats.monthlyTrends ?? []}
+                subtitle="Your assigned vs. collected/completed requests and collected weight by month."
+                emptyTitle="No monthly collection trends yet"
+                emptyDescription="Monthly collection trends will appear once pickups are assigned and recorded."
+              />
+
+              <CategoryWeightChart
+                categories={stats.categoryBreakdown ?? []}
+                subtitle="Collected weight by waste category across your assigned pickups."
+                emptyTitle="No category weight data yet"
+                emptyDescription="Category-wise collected and recycled weights will appear after you record pickups."
+              />
+            </div>
 
             {/* Status Breakdown */}
             <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">

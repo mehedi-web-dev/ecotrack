@@ -123,14 +123,51 @@ export interface AdminOperator {
   status?: string;
 }
 
+export interface CategoryBreakdownItem {
+  categoryName: string;
+  collectedWeightKg: number;
+  recyclableWeightKg: number;
+  nonRecyclableWeightKg: number;
+  itemsCount: number;
+}
+
+export interface ServiceAreaBreakdownItem {
+  serviceArea: string;
+  totalRequests: number;
+  collectedRequests: number;
+  collectedWeightKg: number;
+  paidRevenue: number;
+}
+
+export interface AdminPaymentStats {
+  paidRequests: number;
+  unpaidRequests: number;
+  totalPaidRevenue: number;
+  totalPaymentTransactions: number;
+}
+
+export interface OperatorMonthlyTrend {
+  month: string;
+  totalRequests: number;
+  completedRequests: number;
+  collectedWeightKg: number;
+}
+
 export interface OperatorStats {
   totalRequests: number;
   pendingPickups: number;
+  assignedRequests?: number;
+  scheduledRequests?: number;
   collectedRequests: number;
   completedRequests: number;
   cancelledRequests: number;
   totalEstimatedWeightKg: number;
+  totalCollectedWeightKg?: number;
+  totalRecyclableWeightKg?: number;
+  totalNonRecyclableWeightKg?: number;
   statusBreakdown: Record<CollectionStatus, number>;
+  categoryBreakdown?: CategoryBreakdownItem[];
+  monthlyTrends?: OperatorMonthlyTrend[];
 }
 
 export interface CustomerStats {
@@ -153,6 +190,7 @@ export interface AdminMonthlyTrend {
   collectedWeightKg: number;
   estimatedRevenue: number;
   collectedRevenue: number;
+  paidRevenue: number;
 }
 
 export interface AdminDashboardStats {
@@ -168,14 +206,22 @@ export interface AdminDashboardStats {
   cancelledRequests: number;
   totalEstimatedWeightKg: number;
   totalCollectedWeightKg: number;
+  totalRecyclableWeightKg: number;
+  totalNonRecyclableWeightKg: number;
+  overallRecyclableRate: number;
   totalEstimatedRevenue: number;
   totalCollectedRevenue: number;
+  totalPaidRevenue: number;
+  paidRequests: number;
   unpaidRequests: number;
+  paymentStats?: AdminPaymentStats;
   totalCategories: number;
   activeCategories: number;
   totalServiceAreas: number;
   activeServiceAreas: number;
   statusBreakdown: Record<CollectionStatus, number>;
+  categoryBreakdown?: CategoryBreakdownItem[];
+  serviceAreaBreakdown?: ServiceAreaBreakdownItem[];
   recentRequests: CollectionRecord[];
   monthlyTrends: AdminMonthlyTrend[];
 }

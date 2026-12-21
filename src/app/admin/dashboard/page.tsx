@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminShell } from "@/components/admin/admin-shell";
+import { CategoryWeightChart } from "@/components/analytics/category-weight-chart";
+import { MonthlyTrendsChart } from "@/components/analytics/monthly-trends-chart";
+import { StatusDistributionChart } from "@/components/analytics/status-distribution-chart";
 import { apiFetch } from "@/lib/auth";
 import {
-  COLLECTION_STATUS_LIST,
   formatDate,
   getStatusBadgeClasses,
   readApiError,
@@ -73,9 +75,20 @@ export default function AdminDashboardPage() {
     };
   }, [reloadKey]);
 
-  const maxTrendRequests = stats?.monthlyTrends.length
-    ? Math.max(...stats.monthlyTrends.map((t) => t.totalRequests), 1)
-    : 1;
+  const paidRequests = stats?.paymentStats?.paidRequests ?? stats?.paidRequests ?? 0;
+  const unpaidRequests =
+    stats?.paymentStats?.unpaidRequests ?? stats?.unpaidRequests ?? 0;
+  const totalPaidRevenue =
+    stats?.paymentStats?.totalPaidRevenue ?? stats?.totalPaidRevenue ?? 0;
+  const totalPaymentTransactions =
+    stats?.paymentStats?.totalPaymentTransactions ?? 0;
+  const totalPaymentCount = paidRequests + unpaidRequests;
+  const paidSharePct =
+    totalPaymentCount > 0
+      ? Math.round((paidRequests / totalPaymentCount) * 100)
+      : 0;
+  const categoryBreakdown = stats?.categoryBreakdown ?? [];
+  const serviceAreaBreakdown = stats?.serviceAreaBreakdown ?? [];
 
   return (
     <AdminGuard>
@@ -119,20 +132,7 @@ export default function AdminDashboardPage() {
               <h2 id="admin-kpi-heading" className="sr-only">
                 Platform summary metrics
               </h2>
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Customers &amp; Operators
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
-                    {stats.totalCustomers} / {stats.totalOperators}
-                  </p>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    {stats.totalCustomers} customers • {stats.totalOperators}{" "}
-                    operators
-                  </p>
-                </div>
-
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                     Total Requests
@@ -148,7 +148,7 @@ export default function AdminDashboardPage() {
 
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Est. / Collected Weight
+                    Collected Weight
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
                     {stats.totalCollectedWeightKg.toFixed(2)} kg
@@ -160,21 +160,72 @@ export default function AdminDashboardPage() {
 
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Collected Request Fees
+                    Paid Revenue
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
-                    ${stats.totalCollectedRevenue.toFixed(2)}
+                    ${totalPaidRevenue.toFixed(2)}
                   </p>
                   <p className="mt-1 text-xs text-zinc-500">
-                    Est. fees: ${stats.totalEstimatedRevenue.toFixed(2)} •{" "}
-                    {stats.unpaidRequests} unpaid (not confirmed payments)
+                    Confirmed payments ({paidRequests} paid •{" "}
+                    {totalPaymentTransactions} txns)
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Recyclable Weight
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
+                    {stats.totalRecyclableWeightKg.toFixed(2)} kg
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Processed recyclable material
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Non-Recyclable Weight
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
+                    {stats.totalNonRecyclableWeightKg.toFixed(2)} kg
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Residual non-recyclable waste
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Recyclable Rate
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-teal-700">
+                    {stats.overallRecyclableRate.toFixed(1)}%
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Share of total collected weight recycled
                   </p>
                 </div>
               </div>
             </section>
 
-            {/* Categories, Service Areas & Unpaid Requests */}
-            <section className="grid gap-4 sm:grid-cols-3">
+            {/* Platform Resources & Payment Statistics */}
+            <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                  Customers &amp; Operators
+                </p>
+                <p className="mt-2 font-mono text-xl font-bold text-zinc-900">
+                  {stats.totalCustomers} / {stats.totalOperators}
+                </p>
+                <Link
+                  href="/admin/operators"
+                  className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  Manage operators &rarr;
+                </Link>
+              </div>
+
               <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                 <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
                   Waste Categories
@@ -203,138 +254,123 @@ export default function AdminDashboardPage() {
                     / {stats.totalServiceAreas} total
                   </span>
                 </p>
-                <p className="mt-2 text-xs text-zinc-500">
-                  Active collection zones
-                </p>
+                <Link
+                  href="/admin/areas"
+                  className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
+                >
+                  Manage areas &rarr;
+                </Link>
               </div>
 
               <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                 <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Unpaid Requests
+                  Payment Statistics
                 </p>
-                <p className="mt-2 font-mono text-xl font-bold text-zinc-900">
-                  {stats.unpaidRequests}
+                <div className="mt-2 flex items-baseline justify-between gap-2">
+                  <span className="font-mono text-xl font-bold text-emerald-700">
+                    {paidRequests} paid
+                  </span>
+                  <span className="font-mono text-sm font-semibold text-amber-700">
+                    {unpaidRequests} unpaid
+                  </span>
+                </div>
+                <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-amber-100">
+                  <div
+                    className="h-full rounded-full bg-emerald-600 transition-all"
+                    style={{ width: `${paidSharePct}%` }}
+                  />
+                </div>
+                <p className="mt-1.5 text-[11px] text-zinc-500">
+                  Billed fees (incl. unpaid): $
+                  {stats.totalCollectedRevenue.toFixed(2)}
                 </p>
-                <Link
-                  href="/admin/collections"
-                  className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  Manage collections &rarr;
-                </Link>
               </div>
             </section>
 
-            {/* Status Breakdown & Monthly Trends Chart */}
+            {/* Status Distribution & Monthly Trends */}
             <div className="grid gap-6 lg:grid-cols-3">
-              {/* Status Breakdown */}
+              <StatusDistributionChart
+                statusBreakdown={stats.statusBreakdown}
+                totalRequests={stats.totalRequests}
+              />
+
+              <div className="lg:col-span-2">
+                <MonthlyTrendsChart
+                  trends={stats.monthlyTrends}
+                  subtitle="Total vs. collected/completed requests, collected weight, and confirmed paid revenue by month."
+                  showPaidRevenue
+                />
+              </div>
+            </div>
+
+            {/* Category-Wise Collected Weight & Service-Area Statistics */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <CategoryWeightChart categories={categoryBreakdown} />
+
               <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">
-                <h2 className="text-base font-semibold text-zinc-900">
-                  Status Breakdown
-                </h2>
-                <p className="mt-1 text-xs text-zinc-500">
-                  Requests across all workflow stages.
-                </p>
-
-                <div className="mt-5 space-y-2.5">
-                  {COLLECTION_STATUS_LIST.map((statusKey) => (
-                    <div
-                      key={statusKey}
-                      className="flex items-center justify-between rounded-xl border border-zinc-100 bg-emerald-50/25 px-3.5 py-2.5"
-                    >
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getStatusBadgeClasses(
-                          statusKey
-                        )}`}
-                      >
-                        {statusKey}
-                      </span>
-                      <span className="font-mono text-sm font-bold text-zinc-900">
-                        {stats.statusBreakdown[statusKey] ?? 0}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
-
-              {/* Monthly Trends Chart */}
-              <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs lg:col-span-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="text-base font-semibold text-zinc-900">
-                      Monthly Collection Trends
+                      Service Area Collection Statistics
                     </h2>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Total vs. collected/completed requests and collected fees
-                      by month.
+                      Requests, collected weight, and confirmed paid revenue by
+                      service area.
                     </p>
                   </div>
-                  <div className="flex items-center gap-4 text-xs text-zinc-600">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-xs bg-emerald-200" />
-                      Total
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="h-2.5 w-2.5 rounded-xs bg-emerald-600" />
-                      Collected/Completed
-                    </span>
-                  </div>
+                  <Link
+                    href="/admin/areas"
+                    className="text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    View areas &rarr;
+                  </Link>
                 </div>
 
-                {stats.monthlyTrends.length === 0 ? (
+                {serviceAreaBreakdown.length === 0 ? (
                   <div className="mt-6 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/25 p-8 text-center">
                     <p className="text-sm font-medium text-zinc-800">
-                      No monthly trend data yet
+                      No service area data yet
                     </p>
                     <p className="mt-1 text-xs text-zinc-600">
-                      Monthly request volume and collection metrics will appear
-                      here as requests are created.
+                      Area-level request counts and collected weights will
+                      appear here once requests are submitted.
                     </p>
                   </div>
                 ) : (
-                  <div className="mt-6 space-y-4">
-                    <div className="flex h-52 items-end gap-3 overflow-x-auto border-b border-zinc-100 pb-3 pt-4">
-                      {stats.monthlyTrends.map((trend) => {
-                        const totalPct = Math.round(
-                          (trend.totalRequests / maxTrendRequests) * 100
-                        );
-                        const completedPct = Math.round(
-                          (trend.completedRequests / maxTrendRequests) * 100
-                        );
-
-                        return (
-                          <div
-                            key={trend.month}
-                            className="flex min-w-[64px] flex-1 flex-col items-center gap-2"
+                  <div className="mt-5 overflow-x-auto rounded-xl border border-emerald-100">
+                    <table className="w-full min-w-[460px] text-left text-xs">
+                      <thead className="bg-emerald-50/60 font-semibold uppercase tracking-wider text-zinc-600">
+                        <tr>
+                          <th className="px-3.5 py-2.5">Service Area</th>
+                          <th className="px-3.5 py-2.5">Requests</th>
+                          <th className="px-3.5 py-2.5">Collected</th>
+                          <th className="px-3.5 py-2.5 text-right">
+                            Paid Revenue
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-zinc-100">
+                        {serviceAreaBreakdown.map((area) => (
+                          <tr
+                            key={area.serviceArea}
+                            className="hover:bg-emerald-50/20"
                           >
-                            <div className="flex h-36 w-full items-end justify-center gap-1.5">
-                              <div
-                                title={`Total: ${trend.totalRequests}`}
-                                style={{
-                                  height: `${Math.max(totalPct, trend.totalRequests > 0 ? 8 : 2)}%`,
-                                }}
-                                className="w-4 rounded-t-md bg-emerald-200 transition-all"
-                              />
-                              <div
-                                title={`Collected/Completed: ${trend.completedRequests}`}
-                                style={{
-                                  height: `${Math.max(completedPct, trend.completedRequests > 0 ? 8 : 2)}%`,
-                                }}
-                                className="w-4 rounded-t-md bg-emerald-600 transition-all"
-                              />
-                            </div>
-                            <div className="text-center">
-                              <p className="font-mono text-[11px] font-semibold text-zinc-800">
-                                {trend.month}
-                              </p>
-                              <p className="font-mono text-[10px] text-zinc-500">
-                                {trend.collectedWeightKg.toFixed(1)}kg • $
-                                {trend.collectedRevenue.toFixed(0)}
-                              </p>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
+                            <td className="px-3.5 py-2.5 font-semibold text-zinc-900">
+                              {area.serviceArea}
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono text-zinc-700">
+                              {area.collectedRequests}/{area.totalRequests}
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono text-zinc-700">
+                              {area.collectedWeightKg.toFixed(2)} kg
+                            </td>
+                            <td className="px-3.5 py-2.5 text-right font-mono font-semibold text-emerald-700">
+                              ${area.paidRevenue.toFixed(2)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   </div>
                 )}
               </section>
