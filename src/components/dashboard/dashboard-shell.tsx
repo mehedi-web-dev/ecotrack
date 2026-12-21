@@ -126,9 +126,18 @@ export function DashboardShell({
 
         <div className="space-y-3 border-t border-zinc-100 pt-4">
           <div className="flex items-center gap-3 rounded-xl bg-emerald-50/70 p-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white">
-              {userInitial}
-            </span>
+            {user?.image ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={user.image}
+                alt={user.name || "Customer"}
+                className="h-9 w-9 shrink-0 rounded-full border border-emerald-200 object-cover"
+              />
+            ) : (
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-sm font-semibold text-white">
+                {userInitial}
+              </span>
+            )}
             <div className="min-w-0">
               <p className="truncate text-sm font-semibold text-zinc-900">
                 {user?.name || "Customer"}

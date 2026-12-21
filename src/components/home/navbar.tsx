@@ -142,9 +142,18 @@ export function Navbar() {
                   aria-haspopup="menu"
                   className="inline-flex h-9 items-center gap-2 rounded-full border border-zinc-200 bg-white pl-1.5 pr-3 text-sm font-medium text-zinc-800 transition-colors hover:border-emerald-300 hover:bg-emerald-50/40"
                 >
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-semibold text-white">
-                    {userInitial}
-                  </span>
+                  {user.image ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={user.image}
+                      alt={user.name || "EcoTrack User"}
+                      className="h-6 w-6 shrink-0 rounded-full border border-emerald-200 object-cover"
+                    />
+                  ) : (
+                    <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-600 text-xs font-semibold text-white">
+                      {userInitial}
+                    </span>
+                  )}
                   <span className="max-w-[120px] truncate">
                     {user.name || user.email}
                   </span>

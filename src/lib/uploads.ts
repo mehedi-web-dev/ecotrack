@@ -9,7 +9,7 @@ export const ALLOWED_IMAGE_MIME_TYPES = new Set([
   "image/webp",
 ]);
 
-export type UploadPurpose = "category" | "proof" | "general";
+export type UploadPurpose = "category" | "proof" | "profile" | "general";
 
 export interface UploadedImageResult {
   url: string;
