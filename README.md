@@ -1,36 +1,86 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# EcoTrack Client
 
-## Getting Started
+EcoTrack is a smart waste management and recycling platform connecting households and businesses with verified field operators and administrators. This repository contains the Next.js frontend application (`ecotrack-client`).
 
-First, run the development server:
+## Live Deployment
+
+- **Frontend (Vercel):** https://ecotrack-five-kohl.vercel.app
+- **Backend API (Vercel):** https://ecotrack-server-nine.vercel.app
+
+## Tech Stack
+
+- **Framework:** Next.js 16 (App Router, Turbopack)
+- **UI:** React 19, TypeScript, Tailwind CSS v4
+- **Authentication:** Better Auth (`better-auth/react` with HttpOnly session cookies + JWT Bearer tokens for Express API requests)
+- **Integrations (via backend API):** Stripe Checkout, Cloudinary image uploads, Google Gemini AI recycling assistant
+
+## Key Features
+
+### Public Website
+- **Homepage (`/`):** Hero banner, dynamic waste categories (`GET /api/categories`), Why Choose Us, 5-step collection workflow, Recycling Awareness, Services overview, and CTA sections.
+- **About (`/about`):** Platform overview, mission and vision, environmental impact, and collection process.
+- **Services (`/services`) & Waste Categories (`/waste-categories`):** Dynamic waste stream catalog with accepted examples, per-kg pricing, detail modal, and Request Pickup CTAs.
+- **Authentication (`/login`, `/register`, `/auth/callback`):** Email/password sign-in, customer registration with required phone validation, Google OAuth, and role-based redirects.
+
+### Customer Portal (`/dashboard`)
+- Overview dashboard with 6 KPI cards, status distribution chart, and recent requests (`GET /api/collections/my/stats`).
+- Multi-step pickup request form (`/dashboard/request-pickup`) with category selection, service areas, scheduling, and optional Cloudinary image upload.
+- Request history (`/dashboard/requests`) and request details (`/dashboard/requests/[id]`) with status timeline, cancellation, Stripe Checkout payment, and recycling weight breakdown (`GET /api/collections/my/:id/recycling`).
+- Payment history (`/dashboard/payments`) and Stripe return verification (`/dashboard/customer/payments/success`, `/dashboard/customer/payments/cancel`).
+- Profile management (`/dashboard/profile`) with name, phone number, and Cloudinary avatar upload.
+
+### Operator Portal (`/operator/dashboard`)
+- Operator analytics dashboard with KPI cards, monthly collection trends, category collected weight chart, and status breakdown.
+- Assigned pickup management (`/operator/requests`, `/operator/requests/[id]`) to schedule pickups, record actual collected weights, and upload collection proof.
+- Recycling processing (`/operator/recycling`) to enter recyclable and non-recyclable weight breakdowns and processing notes.
+- Profile management (`/operator/profile`).
+
+### Admin Portal (`/admin/dashboard`)
+- Platform analytics dashboard with KPI cards, status distribution, monthly trends (including confirmed paid revenue), category breakdown, service area statistics, and payment statistics.
+- Collection request management (`/admin/collections`, `/admin/collections/[id]`) for approval, rejection, and operator assignment/reassignment.
+- Waste category management (`/admin/categories`), service area management (`/admin/areas`), operator management (`/admin/operators`), recycling oversight (`/admin/recycling`), and profile management (`/admin/profile`).
+
+### Shared Features
+- In-app notification bell and `/notifications` page across Customer, Operator, and Admin shells.
+- Floating Gemini AI Recycling Assistant (`POST /api/chatbot`).
+- Custom error pages (`404`, `500`, `/unauthorized`, `/forbidden`).
+
+## Local Setup
+
+1. **Install dependencies:**
+   ```bash
+   npm install
+   ```
+
+2. **Configure environment variables:**
+   Copy `.env.example` to `.env.local` and set the backend API URL:
+   ```env
+   NEXT_PUBLIC_API_URL=http://localhost:5000
+   ```
+   *(If your environment uses `NEXT_PUBLIC_SERVER_BASE_URL`, the client also supports it as a fallback.)*
+
+3. **Run the development server:**
+   ```bash
+   npm run dev
+   ```
+   Open http://localhost:3000 in your browser.
+
+## Backend Connection
+
+- Public and authenticated REST requests go to `NEXT_PUBLIC_API_URL` (or `NEXT_PUBLIC_SERVER_BASE_URL`) via `src/lib/auth.ts` (`apiFetch`), attaching `credentials: "include"` and a Better Auth JWT `Authorization: Bearer <token>` header.
+- `/api/auth/:path*` is rewritten in `next.config.ts` to `${apiUrl}/api/auth/:path*` so Better Auth session cookies remain same-origin in production.
+
+## Verification Commands
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npx tsc --noEmit
+npm run lint
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Deploying to Vercel
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+1. Import the `ecotrack` repository into Vercel.
+2. Set the **Environment Variable** in Vercel Project Settings:
+   - `NEXT_PUBLIC_API_URL` = `https://ecotrack-server-nine.vercel.app` (no trailing slash)
+3. Deploy from `main`. Never expose backend secrets (`BETTER_AUTH_SECRET`, `STRIPE_SECRET_KEY`, `GEMINI_API_KEY`, `CLOUDINARY_API_SECRET`, or database credentials) in client environment variables.

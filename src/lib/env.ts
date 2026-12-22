@@ -10,6 +10,8 @@ function normalizeBaseUrl(url: string): string {
  */
 export const env = {
   apiUrl: normalizeBaseUrl(
-    process.env.NEXT_PUBLIC_API_URL || DEFAULT_API_URL
+    process.env.NEXT_PUBLIC_API_URL ||
+      process.env.NEXT_PUBLIC_SERVER_BASE_URL ||
+      DEFAULT_API_URL
   ),
 } as const;
