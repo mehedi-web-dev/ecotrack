@@ -16,7 +16,9 @@ export default function WasteCategoriesPage() {
     useState<WasteCategory | null>(null);
 
   const pickupHref = session?.user
-    ? getRoleRedirectPath(session.user.role)
+    ? session.user.role === "customer"
+      ? "/dashboard/request-pickup"
+      : getRoleRedirectPath(session.user.role)
     : "/register";
 
   useEffect(() => {
