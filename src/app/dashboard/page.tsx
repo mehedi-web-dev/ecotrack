@@ -2,16 +2,15 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
+import { StatusDistributionChart } from "@/components/analytics/status-distribution-chart";
 import { CustomerGuard } from "@/components/dashboard/customer-guard";
 import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { apiFetch } from "@/lib/auth";
 import { useSession } from "@/lib/auth-client";
 import {
-  COLLECTION_STATUS_LIST,
   formatDate,
   getStatusBadgeClasses,
   readApiError,
-  type CollectionRecord,
   type CustomerStats,
 } from "@/lib/collections";
 
@@ -19,7 +18,6 @@ export default function CustomerDashboardPage() {
   const { data: session } = useSession();
 
   const [stats, setStats] = useState<CustomerStats | null>(null);
-  const [recentRequests, setRecentRequests] = useState<CollectionRecord[]>([]);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "error">(
     "loading"
   );
@@ -37,13 +35,7 @@ export default function CustomerDashboardPage() {
 
     async function loadDashboard() {
       try {
-        const [statsRes, recentRes] = await Promise.all([
-          apiFetch("/api/collections/my/stats"),
-          apiFetch(
-            "/api/collections/my?limit=5&sortBy=createdAt&sortOrder=desc"
-          ),
-        ]);
-
+        const statsRes = await apiFetch("/api/collections/my/stats");
         if (!active) return;
 
         if (!statsRes.ok) {
@@ -55,20 +47,7 @@ export default function CustomerDashboardPage() {
           );
         }
 
-        if (!recentRes.ok) {
-          throw new Error(
-            await readApiError(
-              recentRes,
-              `Failed to load recent requests (status ${recentRes.status})`
-            )
-          );
-        }
-
         const statsData = (await statsRes.json()) as { stats?: CustomerStats };
-        const recentData = (await recentRes.json()) as {
-          collections?: CollectionRecord[];
-        };
-
         if (!active) return;
 
         if (!statsData.stats) {
@@ -76,9 +55,6 @@ export default function CustomerDashboardPage() {
         }
 
         setStats(statsData.stats);
-        setRecentRequests(
-          Array.isArray(recentData.collections) ? recentData.collections : []
-        );
         setLoadState("ready");
       } catch (err) {
         if (!active) return;
@@ -98,37 +74,42 @@ export default function CustomerDashboardPage() {
     };
   }, [reloadKey]);
 
+  const completedCount = stats
+    ? stats.completedCollections ?? stats.completedRequests
+    : 0;
+  const recentRequests = stats?.recentRequests ?? [];
+
   const summaryCards = stats
     ? [
         {
           label: "Total Requests",
           value: String(stats.totalRequests),
-          helper: "All pickup requests",
+          helper: `${stats.activeRequests} active • ${stats.cancelledRequests} cancelled`,
         },
         {
-          label: "Active Requests",
-          value: String(stats.activeRequests),
-          helper: "Requested through collected",
+          label: "Pending Requests",
+          value: String(stats.pendingRequests),
+          helper: "Awaiting admin approval",
+        },
+        {
+          label: "Scheduled Pickups",
+          value: String(stats.scheduledPickups),
+          helper: "Confirmed pickup dates",
         },
         {
           label: "Completed Collections",
-          value: String(stats.completedRequests),
+          value: String(completedCount),
           helper: "Verified & completed",
         },
         {
-          label: "Unpaid Requests",
-          value: String(stats.unpaidRequests),
-          helper: "Awaiting settlement",
+          label: "Total Waste Collected",
+          value: `${stats.totalCollectedWeightKg.toFixed(2)} kg`,
+          helper: `Estimated: ${stats.totalEstimatedWeightKg.toFixed(2)} kg`,
         },
         {
-          label: "Total Est. Weight",
-          value: `${stats.totalEstimatedWeightKg.toFixed(2)} kg`,
-          helper: "Non-cancelled requests",
-        },
-        {
-          label: "Total Est. Fee",
-          value: `$${stats.totalEstimatedFee.toFixed(2)}`,
-          helper: "Estimated collection value",
+          label: "Total Amount Paid",
+          value: `$${stats.totalAmountPaid.toFixed(2)}`,
+          helper: `${stats.unpaidRequests} unpaid • Est. fees: $${stats.totalEstimatedFee.toFixed(2)}`,
         },
       ]
     : [];
@@ -149,7 +130,10 @@ export default function CustomerDashboardPage() {
                 />
               ))}
             </div>
-            <div className="h-56 animate-pulse rounded-2xl border border-emerald-100 bg-white" />
+            <div className="grid gap-6 lg:grid-cols-3">
+              <div className="h-64 animate-pulse rounded-2xl border border-emerald-100 bg-white" />
+              <div className="h-64 animate-pulse rounded-2xl border border-emerald-100 bg-white lg:col-span-2" />
+            </div>
           </div>
         ) : loadState === "error" || !stats ? (
           <div
@@ -170,7 +154,7 @@ export default function CustomerDashboardPage() {
           </div>
         ) : (
           <div className="space-y-8">
-            {/* Summary Cards */}
+            {/* Six Summary Cards */}
             <section aria-labelledby="summary-heading">
               <h2 id="summary-heading" className="sr-only">
                 Dashboard summary statistics
@@ -193,43 +177,14 @@ export default function CustomerDashboardPage() {
               </div>
             </section>
 
-            {/* Status Breakdown & Recent Collection Requests */}
+            {/* Request Status Overview & Recent Collection Requests */}
             <div className="grid gap-6 lg:grid-cols-3">
-              {/* Status Breakdown */}
-              <section
-                aria-labelledby="status-overview-heading"
-                className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs"
-              >
-                <h2
-                  id="status-overview-heading"
-                  className="text-base font-semibold text-zinc-900"
-                >
-                  Request Status Breakdown
-                </h2>
-                <p className="mt-1 text-xs text-zinc-500">
-                  Live counts across your collection requests.
-                </p>
-
-                <div className="mt-5 space-y-2.5">
-                  {COLLECTION_STATUS_LIST.map((statusKey) => (
-                    <div
-                      key={statusKey}
-                      className="flex items-center justify-between rounded-xl border border-zinc-100 bg-emerald-50/25 px-3.5 py-2.5"
-                    >
-                      <span
-                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${getStatusBadgeClasses(
-                          statusKey
-                        )}`}
-                      >
-                        {statusKey}
-                      </span>
-                      <span className="font-mono text-sm font-bold text-zinc-900">
-                        {stats.statusBreakdown[statusKey] ?? 0}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </section>
+              <StatusDistributionChart
+                statusBreakdown={stats.statusBreakdown}
+                totalRequests={stats.totalRequests}
+                title="Request Status Overview"
+                subtitle="Live counts and share across your collection requests."
+              />
 
               {/* Recent Collection Requests */}
               <section
@@ -245,7 +200,7 @@ export default function CustomerDashboardPage() {
                       Recent Collection Requests
                     </h2>
                     <p className="mt-1 text-xs text-zinc-500">
-                      Your latest scheduled and completed waste pickups.
+                      Your latest waste collection requests and pickup progress.
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -282,39 +237,64 @@ export default function CustomerDashboardPage() {
                   </div>
                 ) : (
                   <div className="mt-5 divide-y divide-zinc-100 rounded-xl border border-emerald-100">
-                    {recentRequests.map((req) => (
-                      <div
-                        key={req._id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-sm"
-                      >
-                        <div>
-                          <p className="font-mono text-xs font-semibold text-zinc-900">
-                            {req.requestNumber}
-                          </p>
-                          <p className="mt-0.5 text-xs text-zinc-500">
-                            Pickup:{" "}
-                            {formatDate(req.scheduledDate || req.preferredDate)}{" "}
-                            • {req.totalEstimatedWeightKg.toFixed(2)} kg • $
-                            {req.estimatedFee.toFixed(2)}
-                          </p>
+                    {recentRequests.map((req) => {
+                      const hasCollectedWeight =
+                        req.finalWeightKg !== undefined &&
+                        req.finalWeightKg !== null &&
+                        (req.status === "COLLECTED" ||
+                          req.status === "COMPLETED");
+
+                      return (
+                        <div
+                          key={req._id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-sm transition-colors hover:bg-emerald-50/20"
+                        >
+                          <div className="min-w-0 space-y-0.5">
+                            <p className="font-mono text-xs font-semibold text-zinc-900">
+                              {req.requestNumber}
+                            </p>
+                            <p className="text-xs text-zinc-500">
+                              Requested: {formatDate(req.createdAt)} • Est. Fee:{" "}
+                              <span className="font-mono font-medium text-zinc-700">
+                                ${req.estimatedFee.toFixed(2)}
+                              </span>
+                              {hasCollectedWeight ? (
+                                <>
+                                  {" "}
+                                  • Collected:{" "}
+                                  <span className="font-mono font-medium text-emerald-700">
+                                    {req.finalWeightKg!.toFixed(2)} kg
+                                  </span>
+                                </>
+                              ) : (
+                                <>
+                                  {" "}
+                                  • Est. Weight:{" "}
+                                  <span className="font-mono font-medium text-zinc-700">
+                                    {req.totalEstimatedWeightKg.toFixed(2)} kg
+                                  </span>
+                                </>
+                              )}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2.5">
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClasses(
+                                req.status
+                              )}`}
+                            >
+                              {req.status}
+                            </span>
+                            <Link
+                              href={`/dashboard/requests/${req._id}`}
+                              className="text-xs font-semibold text-emerald-700 hover:underline"
+                            >
+                              View Details &rarr;
+                            </Link>
+                          </div>
                         </div>
-                        <div className="flex items-center gap-2.5">
-                          <span
-                            className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${getStatusBadgeClasses(
-                              req.status
-                            )}`}
-                          >
-                            {req.status}
-                          </span>
-                          <Link
-                            href={`/dashboard/requests/${req._id}`}
-                            className="text-xs font-semibold text-emerald-700 hover:underline"
-                          >
-                            Details &rarr;
-                          </Link>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>

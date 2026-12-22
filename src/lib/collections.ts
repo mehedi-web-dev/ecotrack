@@ -172,13 +172,19 @@ export interface OperatorStats {
 
 export interface CustomerStats {
   totalRequests: number;
+  pendingRequests: number;
+  scheduledPickups: number;
   activeRequests: number;
   completedRequests: number;
+  completedCollections?: number;
   cancelledRequests: number;
   unpaidRequests: number;
   totalEstimatedWeightKg: number;
+  totalCollectedWeightKg: number;
   totalEstimatedFee: number;
+  totalAmountPaid: number;
   statusBreakdown: Record<CollectionStatus, number>;
+  recentRequests?: CollectionRecord[];
 }
 
 export interface AdminMonthlyTrend {
