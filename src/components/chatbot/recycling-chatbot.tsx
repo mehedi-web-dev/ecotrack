@@ -8,6 +8,7 @@ import {
   type KeyboardEvent,
 } from "react";
 import Link from "next/link";
+import { ChatbotMessageContent } from "@/components/chatbot/chatbot-message-content";
 import { apiFetch } from "@/lib/auth";
 import { useSession } from "@/lib/auth-client";
 import { readApiError } from "@/lib/collections";
@@ -225,13 +226,20 @@ export function RecyclingChatbot() {
                 }`}
               >
                 <div
-                  className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${
                     msg.role === "user"
-                      ? "rounded-br-sm bg-emerald-600 text-white"
+                      ? "whitespace-pre-wrap rounded-br-sm bg-emerald-600 text-white"
                       : "rounded-bl-sm border border-emerald-100 bg-white text-zinc-800 shadow-2xs"
                   }`}
                 >
-                  {msg.text}
+                  {msg.role === "model" ? (
+                    <ChatbotMessageContent
+                      text={msg.text}
+                      onNavigate={() => setIsOpen(false)}
+                    />
+                  ) : (
+                    msg.text
+                  )}
                 </div>
               </div>
             ))}
