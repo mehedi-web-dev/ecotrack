@@ -6,11 +6,13 @@ import { ImageUploadField } from "@/components/ui/image-upload-field";
 import { apiFetch } from "@/lib/auth";
 import { getSession } from "@/lib/auth-client";
 import { formatDate, readApiError } from "@/lib/collections";
+import { validatePhoneNumber } from "@/lib/phone";
 
 export interface UserProfileData {
   id: string;
   name: string;
   email: string;
+  phone?: string | null;
   role: string;
   image: string | null;
   isActive: boolean;
@@ -30,6 +32,7 @@ export function ProfileManager() {
   const [reloadKey, setReloadKey] = useState(0);
 
   const [draftName, setDraftName] = useState("");
+  const [draftPhone, setDraftPhone] = useState("");
   const [draftImage, setDraftImage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
   const [feedback, setFeedback] = useState<{
@@ -69,6 +72,7 @@ export function ProfileManager() {
 
         setProfile(data.user);
         setDraftName(data.user.name || "");
+        setDraftPhone(data.user.phone || "");
         setDraftImage(data.user.image || "");
         setLoadState("ready");
       } catch (err) {
@@ -108,6 +112,23 @@ export function ProfileManager() {
       return;
     }
 
+    const trimmedPhone = draftPhone.trim();
+    const shouldSendPhone =
+      Boolean(trimmedPhone) || Boolean(profile.phone);
+    let validatedPhone: string | undefined;
+
+    if (shouldSendPhone) {
+      const phoneCheck = validatePhoneNumber(draftPhone, { required: true });
+      if (!phoneCheck.valid || !phoneCheck.phone) {
+        setFeedback({
+          type: "error",
+          message: phoneCheck.error || "Please enter a valid phone number.",
+        });
+        return;
+      }
+      validatedPhone = phoneCheck.phone;
+    }
+
     setIsSaving(true);
     setFeedback(null);
 
@@ -118,6 +139,7 @@ export function ProfileManager() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name: trimmedName,
+          ...(validatedPhone !== undefined ? { phone: validatedPhone } : {}),
           image: normalizedImage,
         }),
       });
@@ -138,6 +160,7 @@ export function ProfileManager() {
       if (data.user) {
         setProfile(data.user);
         setDraftName(data.user.name || "");
+        setDraftPhone(data.user.phone || "");
         setDraftImage(data.user.image || "");
       }
 
@@ -194,6 +217,7 @@ export function ProfileManager() {
     "U";
   const hasUnsavedChanges =
     draftName.trim() !== (profile.name || "") ||
+    draftPhone.trim() !== (profile.phone || "") ||
     (draftImage.trim() || "") !== (profile.image || "");
 
   return (
@@ -236,6 +260,13 @@ export function ProfileManager() {
         </div>
 
         <dl className="mt-6 space-y-3.5 border-t border-zinc-100 pt-5 text-sm">
+          <div>
+            <dt className="text-xs font-medium text-zinc-500">Phone Number</dt>
+            <dd className="mt-0.5 font-mono text-xs font-medium text-zinc-900">
+              {profile.phone || "Not provided"}
+            </dd>
+          </div>
+
           <div>
             <dt className="text-xs font-medium text-zinc-500">Email Status</dt>
             <dd className="mt-0.5 font-medium text-zinc-900">
@@ -295,27 +326,59 @@ export function ProfileManager() {
             helperText="Optional. JPEG, PNG, or WebP up to 5 MB."
           />
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="profile-name"
-              className="block text-sm font-medium text-zinc-800"
-            >
-              Full Name
-            </label>
-            <input
-              id="profile-name"
-              name="name"
-              type="text"
-              required
-              maxLength={100}
-              value={draftName}
-              onChange={(e) => {
-                setDraftName(e.target.value);
-                setFeedback(null);
-              }}
-              placeholder="Your full name"
-              className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-950 outline-none transition-colors focus:border-emerald-600"
-            />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="profile-name"
+                className="block text-sm font-medium text-zinc-800"
+              >
+                Full Name
+              </label>
+              <input
+                id="profile-name"
+                name="name"
+                type="text"
+                required
+                maxLength={100}
+                value={draftName}
+                onChange={(e) => {
+                  setDraftName(e.target.value);
+                  setFeedback(null);
+                }}
+                placeholder="Your full name"
+                className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-950 outline-none transition-colors focus:border-emerald-600"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="profile-phone"
+                className="block text-sm font-medium text-zinc-800"
+              >
+                Phone Number
+              </label>
+              <input
+                id="profile-phone"
+                name="phone"
+                type="tel"
+                autoComplete="tel"
+                required={Boolean(profile.phone)}
+                maxLength={25}
+                value={draftPhone}
+                onChange={(e) => {
+                  setDraftPhone(e.target.value);
+                  setFeedback(null);
+                }}
+                placeholder="+1 555 123 4567"
+                className="h-11 w-full rounded-xl border border-zinc-200 bg-white px-3.5 text-sm text-zinc-950 outline-none transition-colors focus:border-emerald-600"
+              />
+              {!profile.phone ? (
+                <p className="text-[11px] text-zinc-500">
+                  No phone number on file yet. Add one to keep your contact info
+                  up to date.
+                </p>
+              ) : null}
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
@@ -359,6 +422,7 @@ export function ProfileManager() {
                 disabled={isSaving}
                 onClick={() => {
                   setDraftName(profile.name || "");
+                  setDraftPhone(profile.phone || "");
                   setDraftImage(profile.image || "");
                   setFeedback(null);
                 }}

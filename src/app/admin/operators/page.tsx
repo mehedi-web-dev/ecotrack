@@ -6,6 +6,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { apiFetch } from "@/lib/auth";
 import { useSession } from "@/lib/auth-client";
 import { readApiError, type AdminOperator } from "@/lib/collections";
+import { validatePhoneNumber } from "@/lib/phone";
 import { useAdminOperators } from "@/lib/use-admin-operators";
 
 const PAGE_LIMIT = 10;
@@ -40,6 +41,7 @@ export default function AdminOperatorsPage() {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [formError, setFormError] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -60,6 +62,7 @@ export default function AdminOperatorsPage() {
   function openCreateModal() {
     setName("");
     setEmail("");
+    setPhone("");
     setPassword("");
     setFormError("");
     setShowCreateModal(true);
@@ -83,6 +86,12 @@ export default function AdminOperatorsPage() {
       return;
     }
 
+    const phoneCheck = validatePhoneNumber(phone, { required: true });
+    if (!phoneCheck.valid || !phoneCheck.phone) {
+      setFormError(phoneCheck.error || "Please enter a valid phone number.");
+      return;
+    }
+
     if (password.length < MIN_PASSWORD_LENGTH) {
       setFormError(
         `Password must be at least ${MIN_PASSWORD_LENGTH} characters.`
@@ -101,6 +110,7 @@ export default function AdminOperatorsPage() {
         body: JSON.stringify({
           name: trimmedName,
           email: trimmedEmail,
+          phone: phoneCheck.phone,
           password,
         }),
       });
@@ -187,10 +197,10 @@ export default function AdminOperatorsPage() {
           >
             <input
               type="search"
-              aria-label="Search operators by name or email"
+              aria-label="Search operators by name, email, or phone"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search by name or email"
+              placeholder="Search by name, email, or phone"
               className="h-10 w-full rounded-xl border border-zinc-200 px-3.5 text-sm outline-none focus:border-emerald-600"
             />
             <button
@@ -288,6 +298,7 @@ export default function AdminOperatorsPage() {
                   <tr>
                     <th className="px-5 py-3.5">Operator Name</th>
                     <th className="px-5 py-3.5">Email</th>
+                    <th className="px-5 py-3.5">Phone</th>
                     <th className="px-5 py-3.5">Role</th>
                     <th className="px-5 py-3.5">Status</th>
                     <th className="px-5 py-3.5">Account ID</th>
@@ -309,6 +320,9 @@ export default function AdminOperatorsPage() {
                           {op.name || "—"}
                         </td>
                         <td className="px-5 py-4 text-zinc-700">{op.email}</td>
+                        <td className="px-5 py-4 font-mono text-xs text-zinc-700">
+                          {op.phone || "—"}
+                        </td>
                         <td className="px-5 py-4 capitalize text-zinc-600">
                           {op.role}
                         </td>
@@ -458,6 +472,25 @@ export default function AdminOperatorsPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     placeholder="operator@ecotrack.example"
+                    className="h-10 w-full rounded-xl border border-zinc-200 px-3.5 text-sm outline-none focus:border-emerald-600"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="op-phone"
+                    className="block text-sm font-medium text-zinc-800"
+                  >
+                    Phone Number *
+                  </label>
+                  <input
+                    id="op-phone"
+                    type="tel"
+                    required
+                    maxLength={25}
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="+1 555 123 4567"
                     className="h-10 w-full rounded-xl border border-zinc-200 px-3.5 text-sm outline-none focus:border-emerald-600"
                   />
                 </div>

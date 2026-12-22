@@ -6,6 +6,7 @@ import { AuthShell } from "@/components/auth/auth-shell";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { getSession, signUp, useSession } from "@/lib/auth-client";
 import { getRoleRedirectPath } from "@/lib/auth-roles";
+import { validatePhoneNumber } from "@/lib/phone";
 
 const MIN_PASSWORD_LENGTH = 8;
 
@@ -15,6 +16,7 @@ export default function RegisterPage() {
 
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+  const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [errorMessage, setErrorMessage] = useState("");
@@ -33,8 +35,14 @@ export default function RegisterPage() {
     const trimmedName = name.trim();
     const trimmedEmail = email.trim();
 
-    if (!trimmedName || !trimmedEmail || !password) {
+    if (!trimmedName || !trimmedEmail || !phone.trim() || !password) {
       setErrorMessage("Please fill in all required fields.");
+      return;
+    }
+
+    const phoneCheck = validatePhoneNumber(phone, { required: true });
+    if (!phoneCheck.valid || !phoneCheck.phone) {
+      setErrorMessage(phoneCheck.error || "Please enter a valid phone number.");
       return;
     }
 
@@ -58,6 +66,7 @@ export default function RegisterPage() {
       const { data, error } = await signUp.email({
         name: trimmedName,
         email: trimmedEmail,
+        phone: phoneCheck.phone,
         password,
       });
 
@@ -151,6 +160,27 @@ export default function RegisterPage() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@example.com"
+              className="h-11 w-full rounded-xl border border-black/[.12] bg-transparent px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 dark:border-white/[.16] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label
+              htmlFor="register-phone"
+              className="block text-sm font-medium text-zinc-800 dark:text-zinc-200"
+            >
+              Phone number
+            </label>
+            <input
+              id="register-phone"
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              required
+              maxLength={25}
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+1 555 123 4567"
               className="h-11 w-full rounded-xl border border-black/[.12] bg-transparent px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 dark:border-white/[.16] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
             />
           </div>
