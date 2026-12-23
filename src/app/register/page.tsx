@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { PasswordInput } from "@/components/auth/password-input";
 import { getSession, signUp, useSession } from "@/lib/auth-client";
 import { getRoleRedirectPath } from "@/lib/auth-roles";
 import { validatePhoneNumber } from "@/lib/phone";
@@ -205,17 +206,15 @@ export default function RegisterPage() {
             >
               Password
             </label>
-            <input
+            <PasswordInput
               id="register-password"
               name="password"
-              type="password"
               autoComplete="new-password"
               required
               minLength={MIN_PASSWORD_LENGTH}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="At least 8 characters"
-              className="h-11 w-full rounded-xl border border-black/[.12] bg-transparent px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 dark:border-white/[.16] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
             />
           </div>
 
@@ -226,16 +225,14 @@ export default function RegisterPage() {
             >
               Confirm password
             </label>
-            <input
+            <PasswordInput
               id="register-confirm-password"
               name="confirmPassword"
-              type="password"
               autoComplete="new-password"
               required
               value={confirmPassword}
               onChange={(e) => setConfirmPassword(e.target.value)}
               placeholder="Re-enter your password"
-              className="h-11 w-full rounded-xl border border-black/[.12] bg-transparent px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 dark:border-white/[.16] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
             />
           </div>
 

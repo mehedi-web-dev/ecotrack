@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { PasswordInput } from "@/components/auth/password-input";
 import { getSession, signIn, useSession } from "@/lib/auth-client";
 import { getRoleRedirectPath } from "@/lib/auth-roles";
 
@@ -145,16 +146,14 @@ function LoginPageContent() {
             >
               Password
             </label>
-            <input
+            <PasswordInput
               id="login-password"
               name="password"
-              type="password"
               autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="Enter your password"
-              className="h-11 w-full rounded-xl border border-black/[.12] bg-transparent px-3.5 text-sm text-zinc-950 outline-none transition-colors placeholder:text-zinc-400 focus:border-zinc-950 dark:border-white/[.16] dark:text-zinc-50 dark:placeholder:text-zinc-500 dark:focus:border-zinc-300"
             />
           </div>
 
