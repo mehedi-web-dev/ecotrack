@@ -956,6 +956,12 @@ export default function RequestPickupPage() {
                   </span>
                 </div>
                 <div className="flex justify-between">
+                  <span className="text-zinc-600">Payment Status</span>
+                  <span className="font-semibold text-zinc-900">
+                    {createdCollection.paymentStatus}
+                  </span>
+                </div>
+                <div className="flex justify-between">
                   <span className="text-zinc-600">Service Area</span>
                   <span className="font-medium text-zinc-900">
                     {createdCollection.serviceArea}
