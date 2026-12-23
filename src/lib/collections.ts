@@ -229,8 +229,23 @@ export interface AdminDashboardStats {
   statusBreakdown: Record<CollectionStatus, number>;
   categoryBreakdown?: CategoryBreakdownItem[];
   serviceAreaBreakdown?: ServiceAreaBreakdownItem[];
+  recyclingPerformance?: AdminRecyclingPerformance;
   recentRequests: CollectionRecord[];
   monthlyTrends: AdminMonthlyTrend[];
+}
+
+export interface AdminRecyclingPerformance {
+  totalEligibleRequests: number;
+  processedRequests: number;
+  pendingRequests: number;
+  completionRatePercent: number;
+  totalItems: number;
+  processedItems: number;
+  pendingItems: number;
+  totalCollectedWeightKg: number;
+  totalRecyclableWeightKg: number;
+  totalNonRecyclableWeightKg: number;
+  recyclableRatePercent: number;
 }
 
 export interface AssignedOperatorInfo {

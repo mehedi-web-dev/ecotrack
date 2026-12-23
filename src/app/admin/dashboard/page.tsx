@@ -7,6 +7,7 @@ import { AdminShell } from "@/components/admin/admin-shell";
 import { CategoryWeightChart } from "@/components/analytics/category-weight-chart";
 import { MonthlyTrendsChart } from "@/components/analytics/monthly-trends-chart";
 import { RecycledBreakdownChart } from "@/components/analytics/recycled-breakdown-chart";
+import { RecyclingPerformanceCard } from "@/components/analytics/recycling-performance-card";
 import { StatusDistributionChart } from "@/components/analytics/status-distribution-chart";
 import { apiFetch } from "@/lib/auth";
 import {
@@ -434,6 +435,9 @@ export default function AdminDashboardPage() {
                 )}
               </section>
             </div>
+
+            {/* Recycling Performance */}
+            <RecyclingPerformanceCard performance={stats.recyclingPerformance} />
 
             {/* Recent Requests */}
             <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">
