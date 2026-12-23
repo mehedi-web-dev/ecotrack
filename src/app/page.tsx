@@ -2,6 +2,7 @@ import Link from "next/link";
 import { RecyclingChatbot } from "@/components/chatbot/recycling-chatbot";
 import { CategoriesSection } from "@/components/home/categories-section";
 import { Footer } from "@/components/home/footer";
+import { HeroActions } from "@/components/home/hero-actions";
 import { HeroIllustration } from "@/components/home/hero-illustration";
 import { Navbar } from "@/components/home/navbar";
 
@@ -138,20 +139,7 @@ export default function Home() {
                 categories, and track every kilogram diverted from landfills.
               </p>
 
-              <div className="mt-8 flex flex-col gap-3.5 sm:flex-row sm:items-center">
-                <Link
-                  href="/register"
-                  className="inline-flex h-12 items-center justify-center rounded-full bg-emerald-600 px-7 text-sm font-semibold text-white shadow-sm transition-all hover:bg-emerald-700"
-                >
-                  Get Started Free
-                </Link>
-                <a
-                  href="#categories"
-                  className="inline-flex h-12 items-center justify-center rounded-full border border-emerald-200 bg-white px-7 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50"
-                >
-                  Explore Categories
-                </a>
-              </div>
+              <HeroActions />
 
               <div className="mt-10 grid grid-cols-3 gap-6 border-t border-emerald-100 pt-8">
                 <div>
