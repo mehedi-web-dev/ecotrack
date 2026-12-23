@@ -6,6 +6,7 @@ import { AdminGuard } from "@/components/admin/admin-guard";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { CategoryWeightChart } from "@/components/analytics/category-weight-chart";
 import { MonthlyTrendsChart } from "@/components/analytics/monthly-trends-chart";
+import { RecycledBreakdownChart } from "@/components/analytics/recycled-breakdown-chart";
 import { StatusDistributionChart } from "@/components/analytics/status-distribution-chart";
 import { apiFetch } from "@/lib/auth";
 import {
@@ -127,7 +128,7 @@ export default function AdminDashboardPage() {
           </div>
         ) : (
           <div className="space-y-8">
-            {/* Primary KPI Grid */}
+            {/* 9 Required Summary Cards */}
             <section aria-labelledby="admin-kpi-heading">
               <h2 id="admin-kpi-heading" className="sr-only">
                 Platform summary metrics
@@ -135,20 +136,83 @@ export default function AdminDashboardPage() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Total Requests
+                    Total Customers
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
-                    {stats.totalRequests}
+                    {stats.totalCustomers}
                   </p>
                   <p className="mt-1 text-xs text-zinc-500">
-                    {stats.pendingRequests} pending • {stats.scheduledRequests}{" "}
-                    scheduled • {stats.completedRequests} completed
+                    Registered customer accounts
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Collected Weight
+                    Total Operators
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
+                    {stats.totalOperators}
+                  </p>
+                  <Link
+                    href="/admin/operators"
+                    className="mt-1 inline-block text-xs font-semibold text-emerald-700 hover:underline"
+                  >
+                    Manage operators &rarr;
+                  </Link>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Total Collection Requests
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
+                    {stats.totalRequests}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {stats.approvedRequests} approved • {stats.assignedRequests}{" "}
+                    assigned
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Pending Requests
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-amber-700">
+                    {stats.pendingRequests}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Awaiting admin approval
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Scheduled Pickups
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-teal-700">
+                    {stats.scheduledRequests}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Confirmed operator pickup dates
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Completed Requests
+                  </p>
+                  <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
+                    {stats.completedRequests}
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    {stats.collectedRequests} collected awaiting settlement
+                  </p>
+                </div>
+
+                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
+                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    Total Waste Collected
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
                     {stats.totalCollectedWeightKg.toFixed(2)} kg
@@ -160,50 +224,27 @@ export default function AdminDashboardPage() {
 
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Paid Revenue
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
-                    ${totalPaidRevenue.toFixed(2)}
-                  </p>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Confirmed payments ({paidRequests} paid •{" "}
-                    {totalPaymentTransactions} txns)
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Recyclable Weight
+                    Total Recycled Waste
                   </p>
                   <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
                     {stats.totalRecyclableWeightKg.toFixed(2)} kg
                   </p>
                   <p className="mt-1 text-xs text-zinc-500">
-                    Processed recyclable material
+                    {stats.overallRecyclableRate.toFixed(1)}% recyclable rate •{" "}
+                    {stats.totalNonRecyclableWeightKg.toFixed(2)} kg non-recyclable
                   </p>
                 </div>
 
                 <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                   <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Non-Recyclable Weight
+                    Total Revenue
                   </p>
-                  <p className="mt-2 font-mono text-2xl font-bold text-zinc-900">
-                    {stats.totalNonRecyclableWeightKg.toFixed(2)} kg
-                  </p>
-                  <p className="mt-1 text-xs text-zinc-500">
-                    Residual non-recyclable waste
-                  </p>
-                </div>
-
-                <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    Recyclable Rate
-                  </p>
-                  <p className="mt-2 font-mono text-2xl font-bold text-teal-700">
-                    {stats.overallRecyclableRate.toFixed(1)}%
+                  <p className="mt-2 font-mono text-2xl font-bold text-emerald-700">
+                    ${totalPaidRevenue.toFixed(2)}
                   </p>
                   <p className="mt-1 text-xs text-zinc-500">
-                    Share of total collected weight recycled
+                    Confirmed paid revenue ({paidRequests} paid •{" "}
+                    {totalPaymentTransactions} txns)
                   </p>
                 </div>
               </div>
@@ -213,17 +254,14 @@ export default function AdminDashboardPage() {
             <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
                 <p className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                  Customers &amp; Operators
+                  Non-Recyclable Waste
                 </p>
                 <p className="mt-2 font-mono text-xl font-bold text-zinc-900">
-                  {stats.totalCustomers} / {stats.totalOperators}
+                  {stats.totalNonRecyclableWeightKg.toFixed(2)} kg
                 </p>
-                <Link
-                  href="/admin/operators"
-                  className="mt-2 inline-block text-xs font-semibold text-emerald-700 hover:underline"
-                >
-                  Manage operators &rarr;
-                </Link>
+                <p className="mt-2 text-xs text-zinc-500">
+                  Residual non-recyclable weight
+                </p>
               </div>
 
               <div className="rounded-2xl border border-emerald-100 bg-white p-5 shadow-xs">
@@ -287,25 +325,46 @@ export default function AdminDashboardPage() {
               </div>
             </section>
 
-            {/* Status Distribution & Monthly Trends */}
-            <div className="grid gap-6 lg:grid-cols-3">
+            {/* Monthly Collection Requests & Monthly Paid Revenue Charts */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <MonthlyTrendsChart
+                trends={stats.monthlyTrends}
+                title="Monthly Collection Requests"
+                subtitle="Total vs. collected/completed requests and collected weight (kg) by month."
+              />
+
+              <MonthlyTrendsChart
+                trends={stats.monthlyTrends}
+                metric="revenue"
+                title="Monthly Revenue"
+                subtitle="Confirmed paid revenue (USD) by month."
+              />
+            </div>
+
+            {/* Recycled vs Non-Recycled Waste & Collection Status Distribution */}
+            <div className="grid gap-6 lg:grid-cols-2">
+              <RecycledBreakdownChart
+                totalCollectedWeightKg={stats.totalCollectedWeightKg}
+                totalRecyclableWeightKg={stats.totalRecyclableWeightKg}
+                totalNonRecyclableWeightKg={stats.totalNonRecyclableWeightKg}
+                overallRecyclableRate={stats.overallRecyclableRate}
+              />
+
               <StatusDistributionChart
                 statusBreakdown={stats.statusBreakdown}
                 totalRequests={stats.totalRequests}
+                title="Collection Request Status Distribution"
+                subtitle="Request counts and share across all workflow stages."
               />
-
-              <div className="lg:col-span-2">
-                <MonthlyTrendsChart
-                  trends={stats.monthlyTrends}
-                  subtitle="Total vs. collected/completed requests, collected weight, and confirmed paid revenue by month."
-                  showPaidRevenue
-                />
-              </div>
             </div>
 
-            {/* Category-Wise Collected Weight & Service-Area Statistics */}
+            {/* Waste Category Distribution & Service-Area Statistics */}
             <div className="grid gap-6 lg:grid-cols-2">
-              <CategoryWeightChart categories={categoryBreakdown} />
+              <CategoryWeightChart
+                categories={categoryBreakdown}
+                title="Waste Category Distribution"
+                subtitle="Collected weight (kg) by waste category with recyclable vs. non-recyclable breakdown."
+              />
 
               <section className="rounded-2xl border border-emerald-100 bg-white p-6 shadow-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
