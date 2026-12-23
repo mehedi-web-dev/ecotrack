@@ -34,6 +34,7 @@ const WELCOME_MESSAGE: ChatMessage = {
 
 const MAX_HISTORY_ITEMS = 20;
 const MAX_MESSAGE_LENGTH = 1000;
+const MAX_HISTORY_TEXT_LENGTH = 2000;
 
 export function RecyclingChatbot() {
   const { data: session, isPending } = useSession();
@@ -71,13 +72,21 @@ export function RecyclingChatbot() {
     setErrorState(null);
     setIsSending(true);
 
-    // Exclude the synthetic welcome message from backend history
-    const historyPayload = messages
-      .filter((msg) => msg.id !== "welcome")
+    // Exclude the synthetic welcome message (and the pending user message on retry) from backend history
+    const sourceMessages =
+      !appendUserMessage &&
+      messages.length > 0 &&
+      messages[messages.length - 1].role === "user" &&
+      messages[messages.length - 1].text === trimmed
+        ? messages.slice(0, -1)
+        : messages;
+
+    const historyPayload = sourceMessages
+      .filter((msg) => msg.id !== "welcome" && msg.text.trim().length > 0)
       .slice(-MAX_HISTORY_ITEMS)
       .map((msg) => ({
         role: msg.role,
-        text: msg.text,
+        text: msg.text.trim().slice(0, MAX_HISTORY_TEXT_LENGTH),
       }));
 
     if (appendUserMessage) {
