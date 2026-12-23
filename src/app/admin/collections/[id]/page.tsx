@@ -41,15 +41,20 @@ export default function AdminCollectionDetailsPage() {
     retry: retryOperators,
   } = useAdminOperators();
 
+  const activeOperators = useMemo(
+    () => operators.filter((op) => op.isActive !== false),
+    [operators]
+  );
+
   const filteredOperators = useMemo(() => {
     const query = operatorSearch.trim().toLowerCase();
-    if (!query) return operators;
-    return operators.filter(
+    if (!query) return activeOperators;
+    return activeOperators.filter(
       (op) =>
         (op.name && op.name.toLowerCase().includes(query)) ||
         op.email.toLowerCase().includes(query)
     );
-  }, [operators, operatorSearch]);
+  }, [activeOperators, operatorSearch]);
 
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -534,9 +539,9 @@ export default function AdminCollectionDetailsPage() {
                       Retry
                     </button>
                   </div>
-                ) : operators.length === 0 ? (
+                ) : activeOperators.length === 0 ? (
                   <div className="mt-4 rounded-xl border border-dashed border-emerald-200 bg-emerald-50/30 p-4 text-xs text-zinc-600">
-                    No operator accounts are available to assign yet.
+                    No active operator accounts are available to assign yet.
                   </div>
                 ) : (
                   <form onSubmit={handleAssignSubmit} className="mt-4 space-y-4">
