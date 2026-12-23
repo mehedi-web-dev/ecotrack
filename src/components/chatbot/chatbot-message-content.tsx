@@ -1,6 +1,6 @@
 "use client";
 
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import Link from "next/link";
 
 const INTERNAL_ROUTE_LABELS: Record<string, string> = {
@@ -98,22 +98,34 @@ function getFriendlyRouteLabel(route: string, rawLabel?: string): string {
   return cleanedLabel;
 }
 
-const INLINE_TOKEN_REGEX =
-  /(\[[^\]]+\]\([^)]+\)|`[^`]+`|https?:\/\/[^\s<>()]+|\/(?:dashboard|notifications|waste-categories|services|operator|admin)(?:\/[a-zA-Z0-9_-]+)*|\*\*[^*]+\*\*|__[^_]+__|\*[^*\n]+\*)/g;
+const INLINE_TOKEN_PATTERN =
+  "(\\[[^\\]]+\\]\\([^)]+\\)|`[^`]+`|https?:\\/\\/[^\\s<>()]+|\\/(?:dashboard|notifications|waste-categories|services|operator|admin)(?:\\/[a-zA-Z0-9_-]+)*|\\*\\*[^*]+\\*\\*|__[^_]+__|\\*[^*\\n]+\\*)";
+
+const MAX_INLINE_DEPTH = 4;
 
 function renderInlineTokens(
   text: string,
   keyPrefix: string,
-  onNavigate?: () => void
+  onNavigate?: () => void,
+  depth = 0
 ): ReactNode[] {
+  if (!text || depth >= MAX_INLINE_DEPTH) {
+    return [text];
+  }
+
+  // Always create a per-call RegExp instance so recursive calls cannot reset lastIndex.
+  const regex = new RegExp(INLINE_TOKEN_PATTERN, "g");
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
   let tokenIndex = 0;
-
-  INLINE_TOKEN_REGEX.lastIndex = 0;
   let match: RegExpExecArray | null;
 
-  while ((match = INLINE_TOKEN_REGEX.exec(text)) !== null) {
+  while ((match = regex.exec(text)) !== null) {
+    if (match[0].length === 0) {
+      regex.lastIndex += 1;
+      continue;
+    }
+
     if (match.index > lastIndex) {
       nodes.push(text.slice(lastIndex, match.index));
     }
@@ -226,21 +238,21 @@ function renderInlineTokens(
       const inner = token.slice(2, -2);
       nodes.push(
         <strong key={key} className="font-semibold text-zinc-950">
-          {renderInlineTokens(inner, `${key}-b`, onNavigate)}
+          {renderInlineTokens(inner, `${key}-b`, onNavigate, depth + 1)}
         </strong>
       );
     } else if (token.startsWith("*") && token.endsWith("*")) {
       const inner = token.slice(1, -1);
       nodes.push(
         <em key={key} className="italic">
-          {renderInlineTokens(inner, `${key}-i`, onNavigate)}
+          {renderInlineTokens(inner, `${key}-i`, onNavigate, depth + 1)}
         </em>
       );
     } else {
       nodes.push(token);
     }
 
-    lastIndex = INLINE_TOKEN_REGEX.lastIndex;
+    lastIndex = regex.lastIndex;
   }
 
   if (lastIndex < text.length) {
@@ -255,7 +267,7 @@ interface ChatbotMessageContentProps {
   onNavigate?: () => void;
 }
 
-export function ChatbotMessageContent({
+export const ChatbotMessageContent = memo(function ChatbotMessageContent({
   text,
   onNavigate,
 }: ChatbotMessageContentProps) {
@@ -346,4 +358,4 @@ export function ChatbotMessageContent({
   }
 
   return <div className="space-y-2">{blocks}</div>;
-}
+});

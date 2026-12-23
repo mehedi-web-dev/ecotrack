@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -33,6 +34,7 @@ const WELCOME_MESSAGE: ChatMessage = {
 };
 
 const MAX_HISTORY_ITEMS = 20;
+const MAX_UI_MESSAGES = 50;
 const MAX_MESSAGE_LENGTH = 1000;
 const MAX_HISTORY_TEXT_LENGTH = 2000;
 
@@ -51,6 +53,17 @@ export function RecyclingChatbot() {
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const nextIdRef = useRef(0);
+  const abortControllerRef = useRef<AbortController | null>(null);
+
+  const handleNavigate = useCallback(() => {
+    setIsOpen(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -96,14 +109,19 @@ export function RecyclingChatbot() {
         role: "user",
         text: trimmed,
       };
-      setMessages((prev) => [...prev, userMsg]);
+      setMessages((prev) => [...prev.slice(-(MAX_UI_MESSAGES - 1)), userMsg]);
       setInput("");
     }
+
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
 
     try {
       const response = await apiFetch("/api/chatbot", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
         body: JSON.stringify({
           message: trimmed,
           history: historyPayload,
@@ -149,13 +167,22 @@ export function RecyclingChatbot() {
         role: "model",
         text: data.reply,
       };
-      setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
+      setMessages((prev) => [
+        ...prev.slice(-(MAX_UI_MESSAGES - 1)),
+        assistantMsg,
+      ]);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
       setErrorState({
         message: "Network error while contacting the AI assistant.",
         failedText: trimmed,
       });
     } finally {
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
       setIsSending(false);
     }
   }
@@ -244,7 +271,7 @@ export function RecyclingChatbot() {
                   {msg.role === "model" ? (
                     <ChatbotMessageContent
                       text={msg.text}
-                      onNavigate={() => setIsOpen(false)}
+                      onNavigate={handleNavigate}
                     />
                   ) : (
                     msg.text
