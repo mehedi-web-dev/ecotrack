@@ -81,7 +81,20 @@ function LoginPageContent() {
       footerLinkText="Create one"
       footerHref="/register"
     >
-      <div className="space-y-5">
+      {isPending || session?.user ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+          <div
+            className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600"
+            aria-hidden="true"
+          />
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {session?.user
+              ? "Redirecting to your dashboard..."
+              : "Checking session..."}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-5">
         <GoogleSignInButton
           disabled={isSubmitting}
           onError={(msg) => setErrorMessage(msg)}
@@ -153,14 +166,27 @@ function LoginPageContent() {
             {isSubmitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
-      </div>
+        </div>
+      )}
     </AuthShell>
   );
 }
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen flex-1 items-center justify-center bg-emerald-50/30 px-4 font-sans text-zinc-900">
+          <div className="flex flex-col items-center gap-3 text-center">
+            <div
+              className="h-7 w-7 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600"
+              aria-hidden="true"
+            />
+            <p className="text-sm text-zinc-600">Loading sign-in...</p>
+          </div>
+        </div>
+      }
+    >
       <LoginPageContent />
     </Suspense>
   );

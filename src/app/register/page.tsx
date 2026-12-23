@@ -99,7 +99,20 @@ export default function RegisterPage() {
       footerLinkText="Sign in"
       footerHref="/login"
     >
-      <div className="space-y-5">
+      {isPending || session?.user ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-10 text-center">
+          <div
+            className="h-6 w-6 animate-spin rounded-full border-2 border-emerald-200 border-t-emerald-600"
+            aria-hidden="true"
+          />
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+            {session?.user
+              ? "Redirecting to your dashboard..."
+              : "Checking session..."}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-5">
         <GoogleSignInButton
           label="Sign up with Google"
           disabled={isSubmitting}
@@ -234,7 +247,8 @@ export default function RegisterPage() {
             {isSubmitting ? "Creating account..." : "Create account"}
           </button>
         </form>
-      </div>
+        </div>
+      )}
     </AuthShell>
   );
 }
